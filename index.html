@@ -214,6 +214,47 @@ table.rt td.n,table.rt th.n{text-align:end;font-variant-numeric:tabular-nums}
 a.gc{font-size:13px;color:inherit}
 @media(max-width:600px){.ap{grid-template-columns:auto minmax(0,1fr)}.ap .b{grid-column:1/-1}}
 @media(max-width:600px){.grid{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.st b{font-size:20px}}
+/* ألوان ثابتة: الوضع الليلي كان يخفي كتابة هاي الأزرار، والمتصفحات القديمة ما تعرف light-dark */
+.top .btn.ghost{color:var(--yink)}.fbl.ghost{color:var(--ink)!important}
+@supports not (color:light-dark(#000,#fff)){:root{--bg:#fff;--card:#fff;--soft:#f6f5ef;--line:#e6e3d6;--ink:#1b1b1f;--mute:#6a6a72;--yd:#d9c214}}
+/* عرض التلفون فقط: رأس صغير، كتابة أكبر وأغمق، وألوان فاتحة دائماً */
+@media(max-width:700px){
+:root{color-scheme:light!important;--mute:light-dark(#4d4d55,#4d4d55);--line:light-dark(#d3cfbe,#d3cfbe)}
+@supports not (color:light-dark(#000,#fff)){:root{--mute:#4d4d55;--line:#d3cfbe}}
+.top{padding:12px 12px 0}
+.top .row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.top .row>div{grid-column:1/3;align-self:center}
+h1{font-size:21px}.sub{display:none}
+#addBtn{order:-1;grid-column:3;padding:8px 4px;font-size:15px}.top .row>div{order:-2}
+.top .btn.ghost{margin:0!important;padding:4px;font-size:14px;min-height:42px;border-color:transparent}
+.sheets{margin-top:10px;flex-wrap:nowrap}.sheets b{display:none}.sh{flex:1 1 auto;padding:4px 8px;white-space:nowrap;font-size:15px}
+.stats{display:flex;overflow-x:auto;margin:10px -12px 0;padding:0 12px 4px;scrollbar-width:none}.stats::-webkit-scrollbar{display:none}
+.st{flex:0 0 auto;min-width:86px;min-height:56px;padding:6px 12px;white-space:nowrap;background:rgba(255,255,255,.7)}.st b{font-size:21px}.st span{font-size:14px}
+.tabs{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:5px;margin-top:10px;padding-bottom:10px}
+.tabs button{position:relative;border-radius:10px;min-height:52px;padding:4px 2px;font-size:14px;line-height:1.3;align-content:center;background:rgba(255,255,255,.7)}
+.tabs button.on{background:var(--yink);color:#fff}
+.tabs .tn{position:absolute;top:-6px;inset-inline-end:-2px;margin:0;font-size:12px;line-height:20px;min-width:20px;padding:0 5px}
+.wrap{padding:14px 12px 40px}
+.note,.sync,.count{font-size:15px}
+.sc{padding:14px}.sc .nm{font-size:18px;line-height:1.4}.sc .meta{font-size:15px;gap:6px 12px}
+.tag{font-size:14px}.imp,.lab,.tsec h3 .tag{font-size:13px}
+.pills{border-radius:14px;width:100%}.pill{padding:6px 11px;font-size:15px}
+.filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.filters input[type=search]{grid-column:1/-1}.filters select{width:100%;font-size:16px}.filters label{font-size:15px}
+.bzbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.bzbar input{grid-column:1/-1}.bzbar input,.bzbar select{width:100%;font-size:16px}.bzstats{font-size:15px}
+.ph{padding:12px 14px}.ph h2{font-size:20px}.pb{padding:14px 14px 40px}.x{font-size:32px;line-height:1}
+.sec h3{font-size:18px}label.f{font-size:15px}label.f input,label.f select,label.f textarea{font-size:17px;border-color:#bdb8a4}
+.phones a:not(.fbl):not(.wa){font-size:20px;padding:6px 0}.wa{font-size:15px;padding:8px 14px}
+.outs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.outs button{min-height:48px;font-size:16px;border-color:#bdb8a4}
+.pane form button[type=submit]{width:100%;min-height:50px;font-size:17px}
+.hist .when{font-size:15px}
+.apd{font-size:16px}.apd span{flex:none}.apdate span,.aptype{font-size:14px}.apnotes{font-size:15px}
+.rtabs button{flex:none;padding:10px 12px;font-size:16px}
+.rkpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.rk{padding:10px 12px}.rk b{font-size:30px}.rk .rl,.rk .rs,.rmini span,.kpi span{font-size:14px}
+.rhead .rsel{flex:1 1 100%;font-size:16px}.rhead .btn{flex:1 1 0;padding:8px}
+table.rt{font-size:15px}table.rt td.nt,table.rt thead th{font-size:14px}
+.fr{font-size:15px}.bar{font-size:15px}.cl{font-size:10px}
+.modal{padding:10px}.mhead h2{font-size:19px}
+}
 </style>
 </head>
 <body>
@@ -275,8 +316,8 @@ a.gc{font-size:13px;color:inherit}
 <div class="modal" id="blModal" hidden role="dialog" aria-modal="true" aria-labelledby="blMT"><div class="mbox" style="width:min(480px,100%)"><div class="mhead" style="background:#1b1b1f;color:#fff"><h2 id="blMT">🚫 إضافة للـ Black list</h2><button class="x" id="blMX" aria-label="إغلاق" style="color:#fff">×</button></div><div class="mbody"><p id="blMS" style="margin:0 0 10px;font-weight:700"></p><label class="f">شنو سبب هذا القرار؟<textarea id="blR" rows="4" placeholder="مثلاً: رفضوا بطريقة سيئة، طلبوا ما نتصل بيهم مرة ثانية، مو جدّيين…"></textarea></label><p class="note" id="blE" style="color:#c0392b" hidden>اكتبي السبب حتى نحفظ القرار.</p><div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="blOk" style="background:#1b1b1f">تأكيد الإضافة للـ Black list</button><button class="btn ghost" id="blNo">إلغاء</button></div></div></div></div>
 <div class="modal" id="waModal" hidden role="dialog" aria-modal="true" aria-labelledby="waMT"><div class="mbox" style="width:min(620px,100%)"><div class="mhead" style="background:#25d366;color:#fff"><h2 id="waMT">💬 نص رسائل الواتساب</h2><button class="x" id="waMX" aria-label="إغلاق" style="color:#fff">×</button></div><div class="mbody" id="waMB"></div></div></div>
 <div class="modal" id="apModal" hidden role="dialog" aria-modal="true" aria-labelledby="apMT"><div class="mbox"><div class="mhead"><h2 id="apMT">🔔 تذكير بالمواعيد</h2><button class="x" id="apMX" aria-label="إغلاق">×</button></div><div class="mbody" id="apMB"></div></div></div>
-<script src="config.js?v=3"></script>
-<script src="bridge.js?v=3"></script>
+<script src="config.js?v=4"></script>
+<script src="bridge.js?v=4"></script>
 <script>
 {
 const ST=[["new","ما اتصلنا بعد"],["noanswer","لا رد"],["followup","متابعة"],["interested","مهتمة"],["visit","موعد زيارة"],["agreed","وافقت"],["refused","رفضت"],["wa","واتساب مرسل"],["badnum","الرقم غير صحيح"]];
