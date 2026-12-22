@@ -50,20 +50,19 @@
       o.className = "modal"; o.style.zIndex = 99;
       o.innerHTML = `<form class="mbox" style="width:min(420px,100%)"><div class="mhead"><h2>🔒 الدخول للنظام</h2></div><div class="mbody">
         <label class="f">الرمز السري<input id="lgK" type="password" autocomplete="current-password" required></label>
-        <label class="f" style="margin-top:10px">اسمج (حتى تنحسب الاتصالات باسمج)<input id="lgN" autocomplete="name" required></label>
         <p class="note" id="lgE" role="alert" style="color:#c0392b;min-height:1.5em;margin:10px 0"></p>
         <button class="btn y" type="submit">دخول</button></div></form>`;
       document.body.append(o);
       const $ = id => o.querySelector("#" + id), B = o.querySelector("button");
       $("lgE").textContent = API ? msg : "الموقع بعد ما انربط بالشيت.";
-      if (auth) { $("lgK").value = auth.key || ""; $("lgN").value = auth.name || ""; }
+      if (auth) $("lgK").value = auth.key || "";
       $("lgK").focus();
       o.querySelector("form").onsubmit = async ev => {
         ev.preventDefault(); if (!API) return;
-        const key = $("lgK").value.trim(), name = $("lgN").value.trim(); if (!key || !name) return;
+        const key = $("lgK").value.trim(); if (!key) return;
         B.disabled = true; B.textContent = "جارٍ الدخول…"; $("lgE").textContent = "";
         try {
-          info = await raw("auth", {}, key); auth = { key, name };
+          info = await raw("auth", {}, key); auth = { key };
           try { localStorage.setItem(LS, JSON.stringify(auth)); } catch (e) {}
           o.remove(); addLogout(); done();
         } catch (e) {
@@ -167,11 +166,8 @@
     if (tool !== "download_file_content") throw new ApiError("unsupported");
     return { payload: (await call("csv", { file: a.fileId })).csv };
   } };
-  function myId() {
-    const n = (auth.name || "").trim().toLowerCase();
-    const known = Object.entries(info.users || {}).find(([, names]) => names.some(x => x.toLowerCase() === n));
-    return known ? known[0] : "n:" + auth.name.trim();
-  }
+  // الدخول بالرمز بس، فكل الاتصالات تنحسب للمستخدم الأول بتاب الإعدادات (users)
+  const myId = () => Object.keys(info.users || {})[0] || "owner";
   const user = {
     id: async () => myId(), isOwner: async () => true,
     profiles: async ids => Object.fromEntries(ids.map(i => [i, { name: i.startsWith("n:") ? i.slice(2) : ((info.users || {})[i] || [""])[0] }]))
