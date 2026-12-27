@@ -315,8 +315,8 @@ table.rt{font-size:15px}table.rt td.nt,table.rt thead th{font-size:14px}
 <div class="modal" id="blModal" hidden role="dialog" aria-modal="true" aria-labelledby="blMT"><div class="mbox" style="width:min(480px,100%)"><div class="mhead" style="background:#1b1b1f;color:#fff"><h2 id="blMT">🚫 إضافة للـ Black list</h2><button class="x" id="blMX" aria-label="إغلاق" style="color:#fff">×</button></div><div class="mbody"><p id="blMS" style="margin:0 0 10px;font-weight:700"></p><label class="f">شنو سبب هذا القرار؟<textarea id="blR" rows="4" placeholder="مثلاً: رفضوا بطريقة سيئة، طلبوا ما نتصل بيهم مرة ثانية، مو جدّيين…"></textarea></label><p class="note" id="blE" style="color:#c0392b" hidden>اكتبي السبب حتى نحفظ القرار.</p><div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="blOk" style="background:#1b1b1f">تأكيد الإضافة للـ Black list</button><button class="btn ghost" id="blNo">إلغاء</button></div></div></div></div>
 <div class="modal" id="waModal" hidden role="dialog" aria-modal="true" aria-labelledby="waMT"><div class="mbox" style="width:min(620px,100%)"><div class="mhead" style="background:#25d366;color:#fff"><h2 id="waMT">💬 نص رسائل الواتساب</h2><button class="x" id="waMX" aria-label="إغلاق" style="color:#fff">×</button></div><div class="mbody" id="waMB"></div></div></div>
 <div class="modal" id="apModal" hidden role="dialog" aria-modal="true" aria-labelledby="apMT"><div class="mbox"><div class="mhead"><h2 id="apMT">🔔 تذكير بالمواعيد</h2><button class="x" id="apMX" aria-label="إغلاق">×</button></div><div class="mbody" id="apMB"></div></div></div>
-<script src="config.js?v=10"></script>
-<script src="bridge.js?v=10"></script>
+<script src="config.js?v=11"></script>
+<script src="bridge.js?v=11"></script>
 <script>
 {
 const STS=[["new","ما اتصلنا بعد"],["noanswer","لا رد"],["followup","متابعة"],["interested","مهتمة"],["visit","موعد زيارة"],["agreed","وافقت"],["refused","رفضت"],["wa","واتساب مرسل"],["badnum","الرقم غير صحيح"]];
@@ -363,7 +363,7 @@ function buildBiz(){const m=new Map(),E={area:"",note:"",status:"new",calls:[],l
   biz.forEach(b=>{const o=bizC.get(b.id);if(o&&o.deleted)return;m.set(b.id,{...E,name:b.name||b.person,desc:dash(b.desc),contact:dash(b.person),role:/^(applicant|none|—)$/i.test(b.role)?"":b.role,phone:dash(b.phone),email:dash(b.email),gov:dash(b.gov)?normGov(bgov(b.gov)):"",prog:dash(b.prog),pstat:dash(b.pstat),det:dash(b.det),source:"شيت «businesses data base»",...o,id:b.id,_b:1})});
   bizC.forEach((o,id)=>{if(!m.has(id)&&o.name&&!o.deleted)m.set(id,{...E,...o,id,_b:1})});
   BIZ=m;if(isB())schools=BIZ}
-const SECTORS=["تجارة","صناعة","مصارف وتمويل","اتصالات وتكنولوجيا","صحة","تعليم وتدريب","نفط وطاقة","مقاولات وعقارات","مطاعم وسياحة","نقل","زراعة","دوائر حكومية","منظمات","أخرى"];
+const SECTORS=["تجارة","صناعة","مصارف وتمويل","اتصالات وتكنولوجيا","صحة","تعليم وتدريب","نفط وطاقة","مقاولات وعقارات","مطاعم وسياحة","نقل","زراعة","تسويق وإعلام","استشارات وخدمات","دوائر حكومية","منظمات","أخرى"];
 const sectors=()=>[...new Set([...SECTORS,...all().map(s=>s.sector).filter(Boolean)])];
 const STATIC=[],QPH=$("q").placeholder;
 function applySheet(){const b=isB();schools=b?BIZ:SCH;ST=b?STB:STS;STL=Object.fromEntries(ST);
@@ -516,7 +516,7 @@ function renderPane(isNew){
   ${s.id?`<div class="sec"><h3>Black list</h3><div class="rates" id="rates">${s.rating==="black"?W`<button type="button" data-rate="" class="on">↩️ رجّعيها لقائمة المدارس</button>`:`<button type="button" data-rate="black" class="bl">🚫 إضافة للـ Black list</button>`}</div></div>`:""}
   ${st==="badnum"?W`<div class="badbox">☎️ هذا الرقم مأشّر «غير صحيح». عدّلي رقم الهاتف بقسم المعلومات تحت واحفظي، وترجع المدرسة تلقائياً لقائمة المدارس.</div>`:""}
   <form class="sec" id="callF"><h3>سجّلي اتصال جديد</h3>
-    <div class="outs" id="outs">${ST.slice(1).filter(x=>x[0]!=="wa").map(([k,l])=>`<button type="button" data-o="${k}">${l}</button>`).join("")}</div>
+    <div class="outs" id="outs">${ST.slice(1).filter(x=>x[0]!=="wa"&&!(B&&(x[0]==="followup"||x[0]==="interested"))).map(([k,l])=>`<button type="button" data-o="${k}">${l}</button>`).join("")}</div>
     <div class="grid" style="margin-top:10px">
       <label class="f">حجيت ويا منو؟<input id="cWho" value="${esc(s.contact||"")}" placeholder="الاسم والصفة"></label>
       <label class="f">موعد المتابعة الجاية (يطلع بمهام اليوم)<input type="date" id="cNext"></label>
