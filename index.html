@@ -315,8 +315,8 @@ table.rt{font-size:15px}table.rt td.nt,table.rt thead th{font-size:14px}
 <div class="modal" id="blModal" hidden role="dialog" aria-modal="true" aria-labelledby="blMT"><div class="mbox" style="width:min(480px,100%)"><div class="mhead" style="background:#1b1b1f;color:#fff"><h2 id="blMT">🚫 إضافة للـ Black list</h2><button class="x" id="blMX" aria-label="إغلاق" style="color:#fff">×</button></div><div class="mbody"><p id="blMS" style="margin:0 0 10px;font-weight:700"></p><label class="f">شنو سبب هذا القرار؟<textarea id="blR" rows="4" placeholder="مثلاً: رفضوا بطريقة سيئة، طلبوا ما نتصل بيهم مرة ثانية، مو جدّيين…"></textarea></label><p class="note" id="blE" style="color:#c0392b" hidden>اكتبي السبب حتى نحفظ القرار.</p><div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="blOk" style="background:#1b1b1f">تأكيد الإضافة للـ Black list</button><button class="btn ghost" id="blNo">إلغاء</button></div></div></div></div>
 <div class="modal" id="waModal" hidden role="dialog" aria-modal="true" aria-labelledby="waMT"><div class="mbox" style="width:min(620px,100%)"><div class="mhead" style="background:#25d366;color:#fff"><h2 id="waMT">💬 نص رسائل الواتساب</h2><button class="x" id="waMX" aria-label="إغلاق" style="color:#fff">×</button></div><div class="mbody" id="waMB"></div></div></div>
 <div class="modal" id="apModal" hidden role="dialog" aria-modal="true" aria-labelledby="apMT"><div class="mbox"><div class="mhead"><h2 id="apMT">🔔 تذكير بالمواعيد</h2><button class="x" id="apMX" aria-label="إغلاق">×</button></div><div class="mbody" id="apMB"></div></div></div>
-<script src="config.js?v=6"></script>
-<script src="bridge.js?v=6"></script>
+<script src="config.js?v=7"></script>
+<script src="bridge.js?v=7"></script>
 <script>
 {
 const STS=[["new","ما اتصلنا بعد"],["noanswer","لا رد"],["followup","متابعة"],["interested","مهتمة"],["visit","موعد زيارة"],["agreed","وافقت"],["refused","رفضت"],["wa","واتساب مرسل"],["badnum","الرقم غير صحيح"]];
@@ -347,6 +347,8 @@ function raw(){return[...schools.values()]}
    schools يأشّر على القائمة المفتوحة (SCH المدارس أو BIZ الشركات). معلومات الشركة الأصلية بتاب «businesses data base»
    وما تتعدل، وكل شي تسجليه (اتصالات، مواعيد، تعديل معلومات) ينحفظ فوكها بـ bizc. */
 const isB=()=>sheet==="biz";
+let emp=false,staff=[]; // emp: الداخل موظف (يشوف سجل الشركات بس)
+const byName=b=>!b?"":b.startsWith("n:")?b.slice(2):pnames[b]||"الإدارة";
 const bw=t=>t.replace(/مدرسة/g,"شركة").replace(/مدارس/g,"شركات");
 // W يبدل كلمة مدرسة بشركة بنص الواجهة بس، وما يلمس البيانات اللي داخل ${}
 const W=(s,...v)=>Array.isArray(s)?s.reduce((o,x,i)=>o+(isB()?bw(x):x)+(i<v.length?v[i]:""),""):isB()?bw(s):s;
@@ -386,7 +388,8 @@ function labOf(s){return s.lab==="نعم"||s.lab==="لا"?s.lab:"?"}
 function contacted(s){return(s.calls||[]).length>0||!!s.formNote||(s.appts||[]).length>0}
 const APT=[["visit","زيارة للمدرسة"],["meeting","اجتماع بمقرنا"],["online","اجتماع أونلاين"],["demo","ورشة/عرض تجريبي"],["training","تدريب المعلمين"],["other","غير ذلك"]];
 const APLS=Object.fromEntries(APT),APL={...APLS};
-function appts(){return all().filter(s=>s.rating!=="black").flatMap(s=>(s.appts||[]).map(a=>({...a,sid:s.id,sname:s.name})))}
+function appts(){return allAppts().filter(a=>!emp||a.by===me)}
+function allAppts(){return all().filter(s=>s.rating!=="black").flatMap(s=>(s.appts||[]).map(a=>({...a,sid:s.id,sname:s.name})))}
 function weekStart(){const d=new Date();d.setDate(d.getDate()-((d.getDay()+1)%7));return dstr(d)}
 function gcal(a,name){const d=a.date.replace(/-/g,"");let dates;if(a.time){const[h,m]=a.time.split(":").map(Number);const e=new Date(2000,0,1,h+1,m);dates=d+"T"+a.time.replace(":","")+"00/"+d+"T"+pad(e.getHours())+pad(e.getMinutes())+"00"}else{const n=new Date(a.date+"T00:00");n.setDate(n.getDate()+1);dates=d+"/"+dstr(n).replace(/-/g,"")}
   return"https://calendar.google.com/calendar/render?action=TEMPLATE&ctz=Asia/Baghdad&text="+encodeURIComponent((APL[a.type]||"موعد")+" · "+name)+"&dates="+dates+"&details="+encodeURIComponent([a.with,a.notes].filter(Boolean).join("\n"))+"&location="+encodeURIComponent(a.place||"")}
@@ -405,10 +408,10 @@ function renderGov(){
 function renderStats(){
   const a=all(),c={};a.forEach(s=>c[s.status||"new"]=(c[s.status||"new"]||0)+1);
   const d=a.filter(due).length,t=today(),calledToday=a.reduce((n,s)=>n+(s.calls||[]).filter(x=>x.outcome!=="fixnum"&&x.at&&x.at.startsWith(t)).length,0);
-  const items=[["all",W("كل المدارس"),a.length],["due","متابعات مستحقة",d],["today","اتصالات اليوم",calledToday],...ST.map(([k,l])=>[k,l,c[k]||0])];
+  const items=[["all",W("كل المدارس"),a.length],["due","متابعات مستحقة",d],["today","اتصالات اليوم",calledToday],...ST.filter(([k])=>!(isB()&&(k==="followup"||k==="interested"))).map(([k,l])=>[k,l,c[k]||0])];
   $("stats").innerHTML=items.map(([k,l,n])=>`<button class="st${filt===k?" on":""}" data-f="${k}"><b>${n}</b><span>${l}</span></button>`).join("");
   const sc={};SCH.forEach(s=>srcOf(s).forEach(k=>sc[k]=(sc[k]||0)+1));
-  $("sheets").innerHTML=`<b>الشيت:</b><button class="sh${sheet?"":" on"}" data-sheet="">المدارس <small>${SCH.size}</small></button><button class="sh${sheet==="form"?" on":""}" data-sheet="form">رشّح مدرستك <small>${sc.form||0}</small></button><button class="sh${isB()?" on":""}" data-sheet="biz">الشركات والمؤسسات <small>${bizLoaded?BIZ.size:"…"}</small></button>`;
+  $("sheets").innerHTML=emp?`<b>سجل اتصالات: ${esc(byName(me))}</b>`:`<b>الشيت:</b><button class="sh${sheet?"":" on"}" data-sheet="">المدارس <small>${SCH.size}</small></button><button class="sh${sheet==="form"?" on":""}" data-sheet="form">رشّح مدرستك <small>${sc.form||0}</small></button><button class="sh${isB()?" on":""}" data-sheet="biz">الشركات والمؤسسات <small>${bizLoaded?BIZ.size:"…"}</small></button>`;
   const cnt=ks=>ks.split(",").reduce((n,k)=>n+(c[k]||0),0);
   const opts=[["all","الرد: كل الحالات"],["followup","متابعة ("+cnt("followup")+")"],["followup,interested","متابعة + مهتمة ("+cnt("followup,interested")+")"],["due","متابعات مستحقة ("+d+")"],["today","اتصالات اليوم"],...ST.map(([k,l])=>[k,l+" ("+(c[k]||0)+")"])];
   $("fStatus").innerHTML=opts.map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join("");$("fStatus").value=opts.some(o=>o[0]===filt)?filt:"all";
@@ -504,7 +507,7 @@ function renderPane(isNew){
   <div class="pb">
   ${isNew?"":`<div class="sec"><div class="phones">${ph.length?ph.map(p=>`<a href="tel:${esc(p)}">${esc(p)}</a><a class="wa" href="${esc(wa(p))}" target="_blank" rel="noopener">واتساب</a>`).join(""):'<span class="note">ماكو رقم بعد. أضيفيه بالمعلومات تحت.</span>'}${/^https:\/\/([a-z0-9-]+\.)?(facebook|fb)\.(com|me)\//i.test(s.fb||"")?`<a class="fbl" href="${esc(s.fb)}" target="_blank" rel="noopener">📘 صفحة الفيسبوك</a>`:`<a class="fbl ghost" href="https://www.facebook.com/search/pages/?q=${encodeURIComponent(s.name||"")}" target="_blank" rel="noopener">🔎 دوري صفحتها بالفيسبوك</a>`}${/^https:\/\/(www\.)?instagram\.com\//i.test(s.ig||"")?`<a class="fbl ig" href="${esc(s.ig)}" target="_blank" rel="noopener">📸 الانستغرام</a>`:`<a class="fbl ghost" href="https://www.google.com/search?q=${encodeURIComponent((s.name||"")+" instagram")}" target="_blank" rel="noopener">🔎 دوري حسابها بالانستغرام</a>`}<a class="fbl ghost" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([s.name,s.area,gov(s)].filter(Boolean).join(" "))}" target="_blank" rel="noopener">📍 موقعها بالخريطة</a>${/^[^\s@<>"']+@[^\s@<>"']+$/.test(s.email||"")?`<a class="fbl ghost" href="mailto:${esc(s.email)}">✉️ ${esc(s.email)}</a>`:""}</div></div>
   ${B&&(s.desc||s.prog||s.pstat||s.det)?`<div class="sec"><h3>عن الشركة</h3><dl class="bzdl">${[["الوصف",s.desc],["البرنامج",s.prog],["الحالة بالبرنامج",s.pstat],["الدفعة / المسار",s.det]].filter(x=>x[1]).map(([l,v])=>`<dt>${l}</dt><dd>${esc(v)}</dd>`).join("")}</dl></div>`:""}
-  <div class="sec"><h3>سجل الاتصالات (${calls.length})</h3>${calls.length?`<ul class="hist">${calls.map((c,i)=>`<li><div class="when">${esc(fmtD(String(c.at||"").slice(0,10)))} · <span class="tag s-${esc(c.outcome)}">${esc(c.outcome==="fixnum"?"تعديل الرقم":STL[c.outcome]||c.outcome)}</span>${c.who?" · "+esc(c.who):""}${c.next?" · متابعة "+esc(fmtD(c.next)):""}${c.src&&c.outcome!=="fixnum"?`<span class="imp">${esc(c.src)}</span>`:""}</div>${c.notes?`<p>${esc(c.notes)}</p>`:""}</li>`).join("")}</ul>`:W('<p class="note">ما مسجل أي اتصال لهذي المدرسة بعد.</p>')}</div>`}
+  <div class="sec"><h3>سجل الاتصالات (${calls.length})</h3>${calls.length?`<ul class="hist">${calls.map((c,i)=>`<li><div class="when">${esc(fmtD(String(c.at||"").slice(0,10)))} · <span class="tag s-${esc(c.outcome)}">${esc(c.outcome==="fixnum"?"تعديل الرقم":STL[c.outcome]||c.outcome)}</span>${isB()&&c.by?" · 📞 "+esc(byName(c.by)):""}${c.who?" · "+esc(c.who):""}${c.next?" · متابعة "+esc(fmtD(c.next)):""}${c.src&&c.outcome!=="fixnum"?`<span class="imp">${esc(c.src)}</span>`:""}</div>${c.notes?`<p>${esc(c.notes)}</p>`:""}</li>`).join("")}</ul>`:W('<p class="note">ما مسجل أي اتصال لهذي المدرسة بعد.</p>')}</div>`}
   ${isNew?"":`${waBox(s,ph)}
   ${s.rating==="black"?W`<div class="blbox">🚫 هذي المدرسة بالـ Black list${s.rateNote?": "+esc(s.rateNote):""}. حتى ترجعيها اضغطي «رجّعيها لقائمة المدارس» تحت.</div>`:""}
   ${s.id?W`<div class="sec"><h3>مدرسة مميزة</h3><div class="rates" id="premB"><button type="button" class="${s.premium?"on":""}">${s.premium?"⭐ مميزة (اضغطي حتى تشيليها)":"☆ علّميها مميزة"}</button></div>${s.premium&&s.premiumWhy?`<p class="note" style="margin:6px 0 0">${esc(s.premiumWhy)}</p>`:""}</div>`:""}
@@ -553,7 +556,7 @@ function renderPane(isNew){
       <label class="f full">ملاحظة عامة<textarea id="iNote">${esc(s.note)}</textarea></label>
     </div>
     ${s.source?`<p class="note">المصدر: ${esc(s.source)}</p>`:""}
-    <div class="actions"><button class="btn" type="submit">${isNew?W("إضافة المدرسة"):"حفظ المعلومات"}</button>${isNew?"":W`<button type="button" class="btn ghost" id="delS">حذف المدرسة</button>`}</div>
+    <div class="actions"><button class="btn" type="submit">${isNew?W("إضافة المدرسة"):"حفظ المعلومات"}</button>${isNew?"":emp?"":W`<button type="button" class="btn ghost" id="delS">حذف المدرسة</button>`}</div>
   </form></div>`;
   draft={o:null,dirty:false};
   $("closeP").onclick=closePane;
@@ -580,7 +583,7 @@ function renderPane(isNew){
   }
   const af=$("apF");if(af)af.onsubmit=e=>{e.preventDefault();const cur=schools.get(openId);if(!cur)return;
     const ed=draft.editAp&&(cur.appts||[]).find(x=>x.id===draft.editAp);
-    const a={id:ed?ed.id:Date.now().toString(36),type:$("aType").value,with:$("aWith").value.trim(),date:$("aDate").value,time:$("aTime").value,place:$("aPlace").value.trim(),notes:$("aNotes").value.trim(),done:"",created:ed?ed.created:stamp()};if(ed)a.edited=stamp();
+    const a={id:ed?ed.id:Date.now().toString(36),type:$("aType").value,with:$("aWith").value.trim(),date:$("aDate").value,time:$("aTime").value,place:$("aPlace").value.trim(),notes:$("aNotes").value.trim(),done:"",by:ed?ed.by||"":me,created:ed?ed.created:stamp()};if(ed)a.edited=stamp();
     if(!a.date){toast("اختاري يوم الموعد");return}
     const upd={appts:ed?(cur.appts||[]).map(x=>x.id===ed.id?a:x):[...(cur.appts||[]),a]};
     if(!cur.next||a.date<cur.next||cur.next<today()||(ed&&cur.next===ed.date))upd.next=a.date;
@@ -648,7 +651,9 @@ function reportData(){const t=today(),from=rp==="today"?t:rp==="week"?weekStart(
   const L={"نعم":[0,0],"لا":[0,0],"?":[0,0]};S.forEach(s=>{const k=labOf(s);L[k][0]++;if(contacted(s))L[k][1]++});
   const days=[];for(let i=13;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const k=dstr(d);days.push([fmtD(k).slice(0,5)+" "+DAYS[d.getDay()],S.reduce((n,s)=>n+(s.calls||[]).filter(c=>c.outcome!=="fixnum"&&c.at&&c.at.startsWith(k)).length,0),k])}
   return{S,calls,st,oc,touched,apIn,upA,G,L,K,days,from}}
-let rtab="overview",rday="";
+let rtab="overview",rday="",rwho="";
+function callLog(ids,calls){if(!isB()||!ids.length)return"";const w=ids.includes(rwho)?rwho:ids[0],L=calls.filter(c=>c.by===w).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+  return`<div class="card" style="margin-top:12px"><h3>سجل اتصالات كل موظف</h3><div class="pills" style="margin-bottom:10px">${ids.map(k=>`<button class="pill${k===w?" on":""}" data-who="${esc(k)}">${esc(byName(k))} <small>${calls.filter(c=>c.by===k).length}</small></button>`).join("")}</div>${L.length?`<div class="tw"><table class="rt"><thead><tr><th>الوقت</th><th>${W("المدرسة")}</th><th>النتيجة</th><th>حجينا ويا</th><th>المتابعة</th><th>الملاحظات</th></tr></thead><tbody>${L.slice(0,300).map(c=>`<tr><td>${esc(fmtD(c.at))} ${esc(c.at.slice(11,16))}</td><td><button class="lnk2" data-open="${esc(c.s.id)}">${esc(c.s.name)}</button></td><td><span class="tag s-${esc(c.outcome)}">${esc(STL[c.outcome]||c.outcome)}</span></td><td>${esc(c.who||"")}</td><td>${c.next?esc(fmtD(c.next)):""}</td><td>${esc(c.notes||"")}</td></tr>`).join("")}</tbody></table></div>${L.length>300?'<p class="note">هاي آخر 300 اتصال.</p>':""}`:'<p class="note">ماكو اتصالات بهذي الفترة.</p>'}</div>`}
 function progCard(S){const M=new Map();S.forEach(s=>progsOf(s).forEach(p=>{const r=M.get(p)||[0,0,0];r[0]++;if(contacted(s))r[1]++;if(["interested","visit","agreed","sent"].includes(s.status))r[2]++;M.set(p,r)}));
   return`<div class="card" style="margin-top:12px"><h3>حسب البرنامج</h3><p class="note" style="margin:0 0 8px">الشركة المشتركة بأكثر من برنامج تنحسب بكل واحد.</p><div class="tw"><table class="rt"><thead><tr><th>البرنامج</th><th class="n">الشركات</th><th class="n">تواصلنا</th><th class="n">مهتمة+</th></tr></thead><tbody>${[...M].sort((a,b)=>b[1][0]-a[1][0]).map(([p,r])=>`<tr><td>${esc(p)}</td><td class="n">${r[0]}</td><td class="n">${r[1]}</td><td class="n">${r[2]}</td></tr>`).join("")}</tbody></table></div></div>`}
 function renderReport(){const R=reportData(),S=R.S,n=S.length,c=S.filter(contacted).length,pct=n?Math.round(c*100/n):0,t=today();
@@ -671,14 +676,14 @@ function renderReport(){const R=reportData(),S=R.S,n=S.length,c=S.filter(contact
     body=W`<div class="cards"><div class="card" style="grid-column:1/-1"><h3>عدد الاتصالات آخر 14 يوم</h3><p class="note" style="margin:0 0 8px">اضغطي على أي يوم حتى تطلع اتصالاته تحت.</p><div class="cols">${R.days.map(([l,v,k])=>`<button type="button" class="col dpick${k===dk?" on":""}" data-day="${k}" title="${esc(fmtD(k))}"><span class="cv">${v||""}</span><span class="cb"><i style="height:${v*100/mx}%"></i></span><span class="cl">${esc(l.split(" ")[0])}<br>${esc(l.split(" ")[1]||"")}</span></button>`).join("")}</div></div>
     <div class="card" style="grid-column:1/-1"><div class="dhead"><h3 style="margin:0">اتصالات يوم ${esc(fmtD(dk))} <span class="tag">${dc.length}</span></h3><label class="f" style="margin:0">أو اختاري تاريخ<input type="date" id="rDay" value="${dk}" max="${t}"></label></div>
     ${dc.length?W`<div class="rmini" style="margin:10px 0">${Object.entries(doc).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div><b>${v}</b><span>${esc(STL[k]||k)}</span></div>`).join("")}</div>
-    <div class="tw"><table class="rt"><thead><tr><th>المدرسة</th><th>المحافظة</th><th>النتيجة</th><th>منو اتصل</th><th>حجينا ويا</th><th>المتابعة</th><th>الملاحظات</th></tr></thead><tbody>${dc.map(([s,c])=>`<tr><td><button class="lnk2" data-open="${esc(s.id)}">${esc(s.name)}</button></td><td>${esc(gov(s))}</td><td><span class="tag s-${esc(c.outcome||"")}">${esc(STL[c.outcome]||c.outcome||"")}</span></td><td>${c.by?esc((pnames[c.by]||"موظف")+(c.by===me?" (انتي)":"")):"—"}</td><td>${esc(c.who||"")}</td><td>${c.next?esc(fmtD(c.next)):""}</td><td>${esc(c.notes||"")}</td></tr>`).join("")}</tbody></table></div>`:'<p class="note">ماكو اتصالات بهذا اليوم.</p>'}</div>
+    <div class="tw"><table class="rt"><thead><tr><th>المدرسة</th><th>المحافظة</th><th>النتيجة</th><th>منو اتصل</th><th>حجينا ويا</th><th>المتابعة</th><th>الملاحظات</th></tr></thead><tbody>${dc.map(([s,c])=>`<tr><td><button class="lnk2" data-open="${esc(s.id)}">${esc(s.name)}</button></td><td>${esc(gov(s))}</td><td><span class="tag s-${esc(c.outcome||"")}">${esc(STL[c.outcome]||c.outcome||"")}</span></td><td>${c.by?esc(byName(c.by)+(c.by===me?" (انتي)":"")):"—"}</td><td>${esc(c.who||"")}</td><td>${c.next?esc(fmtD(c.next)):""}</td><td>${esc(c.notes||"")}</td></tr>`).join("")}</tbody></table></div>`:'<p class="note">ماكو اتصالات بهذا اليوم.</p>'}</div>
     <div class="card"><h3>نتائج الاتصالات ${PL[rp]}</h3>${R.calls.length?bars(ST.slice(1).map(([k,l])=>[l,R.oc[k]||0,SCOL[k]]).filter(x=>x[1])):'<p class="note">ماكو اتصالات بهذي الفترة.</p>'}</div>
     <div class="card"><h3>حالة المدارس هسه</h3>${bars(ST.map(([k,l])=>[l,st[k]||0,SCOL[k]]).filter(x=>x[1]))}</div></div>`}
-  else if(rtab==="team"){const M=teamStats(),rows=[...M.entries()].sort((a,b)=>(b[0]?1:0)-(a[0]?1:0)||b[1].ptw-a[1].ptw||b[1].ptAll-a[1].ptAll);needNames(rows.map(r=>r[0]));
-    const nm=k=>k?(pnames[k]||"موظف")+(k===me?" (حسابي)":""):"قبل الحسابات (اتصالات قديمة)",G=+goals.daily||20,P=goals.pts;
+  else if(rtab==="team"){const M=teamStats();if(!emp)staff.forEach(k=>{if(!M.has(k))M.set(k,{td:0,wk:0,all:0,pt:0,ptw:0,ptAll:0,hot:0,vis:0,ok:0})});const rows=[...M.entries()].filter(([k])=>!emp||k===me).sort((a,b)=>(b[0]?1:0)-(a[0]?1:0)||b[1].ptw-a[1].ptw||b[1].ptAll-a[1].ptAll);needNames(rows.map(r=>r[0]));
+    const nm=k=>k?byName(k)+(k===me?" (حسابي)":""):"قبل الحسابات (اتصالات قديمة)",G=+goals.daily||20,P=goals.pts;
     body=`<div class="card"><h3>كل موظف</h3><p class="note" style="margin:0 0 8px">كل اتصال ينحسب للحساب اللي سجّله. النقاط: كل اتصال ${P.call}، ومهتمة +${P.interested}، وموعد زيارة +${P.visit}، وتم الاتفاق +${P.agreed}.</p>${rows.length?`<div class="tw"><table class="rt"><thead><tr><th>الموظف</th><th class="n">اتصالات اليوم</th><th class="n">نقاط اليوم</th><th class="n">اتصالات الأسبوع</th><th class="n">نقاط الأسبوع</th><th class="n">كل الاتصالات</th><th class="n">كل النقاط</th><th class="n">مهتمة</th><th class="n">زيارات</th><th class="n">اتفاق</th></tr></thead><tbody>${rows.map(([k,r])=>`<tr><td>${esc(nm(k))}</td><td class="n">${k?`${r.td} / ${G}${r.td>=G?" ✅":""}`:"—"}</td><td class="n">${k?r.pt:"—"}</td><td class="n">${r.wk}</td><td class="n">${r.ptw}</td><td class="n">${r.all}</td><td class="n">${r.ptAll}</td><td class="n">${r.hot}</td><td class="n">${r.vis}</td><td class="n">${r.ok}</td></tr>`).join("")}</tbody></table></div>`:'<p class="note">ماكو اتصالات بعد.</p>'}</div>
     <div class="card" style="margin-top:12px"><h3>الهدف اليومي والنقاط</h3>${isOwn?`<div class="gset"><label class="f">الهدف اليومي (اتصال)<input id="gD" type="number" min="1" value="${G}"></label><label class="f">نقاط كل اتصال<input id="gP1" type="number" min="0" value="${P.call}"></label><label class="f">مهتمة +<input id="gP2" type="number" min="0" value="${P.interested}"></label><label class="f">موعد زيارة +<input id="gP3" type="number" min="0" value="${P.visit}"></label><label class="f">تم الاتفاق +<input id="gP4" type="number" min="0" value="${P.agreed}"></label><button class="btn y" id="gSave">حفظ</button></div>`:`<p class="note">الهدف اليومي ${G} اتصال لكل موظف. صاحبة البرنامج بس تكدر تغيره.</p>`}
-    <p class="note" style="margin:8px 0 0">كل موظف يفتح الموقع بالرمز السري ويكتب اسمه، واتصالاته تنحسب باسمه.</p></div>`}
+    <p class="note" style="margin:8px 0 0">كل موظف يدخل بالرمز مالته، واتصالاته تنحسب باسمه.</p></div>${callLog(rows.map(r=>r[0]).filter(Boolean),R.calls)}`}
   else if(rtab==="geo"){
     body=W`<div class="card"><h3>حسب المحافظة</h3><div class="tw"><table class="rt"><thead><tr><th>المحافظة</th><th class="n">المدارس</th><th>نسبة التواصل</th><th class="n">باقي</th><th class="n">مهتمة/موعد</th><th class="n">اتفاق</th>${isB()?"":`<th class="n">عدها مختبر</th>`}</tr></thead><tbody>${[...R.G.entries()].sort((x,y)=>y[1].n-x[1].n).map(([g,r])=>`<tr><td><b>${esc(g)}</b></td><td class="n">${r.n}</td><td><span class="prog sm"><i style="width:${r.n?r.c*100/r.n:0}%"></i></span> ${r.c}</td><td class="n">${r.n-r.c}</td><td class="n">${r.hot}</td><td class="n">${r.ok}</td>${isB()?"":`<td class="n">${r.lab}</td>`}</tr>`).join("")}</tbody></table></div></div>
     ${isB()?progCard(S):W`<div class="cards" style="margin-top:12px"><div class="card"><h3>حكومية أو أهلية</h3><table class="rt"><thead><tr><th></th><th class="n">المدارس</th><th class="n">تواصلنا</th><th class="n">مهتمة+</th></tr></thead><tbody>${[["أهلية","أهلية"],["حكومية","حكومية"],["ما معروف","?"]].map(([l,k])=>`<tr><td>${l}</td><td class="n">${R.K[k][0]}</td><td class="n">${R.K[k][1]}</td><td class="n">${R.K[k][2]}</td></tr>`).join("")}</tbody></table></div>
@@ -691,6 +696,7 @@ function renderReport(){const R=reportData(),S=R.S,n=S.length,c=S.filter(contact
    <nav class="rtabs">${tabs.map(([k,l])=>`<button class="${rtab===k?"on":""}" data-rt="${k}">${l}</button>`).join("")}</nav><div class="rbody">${body}</div>`;
   $("vReport").querySelectorAll("[data-rp]").forEach(b=>b.onclick=()=>{rp=b.dataset.rp;renderReport()});
   $("vReport").querySelectorAll("[data-rt]").forEach(b=>b.onclick=()=>{rtab=b.dataset.rt;renderReport()});
+  $("vReport").querySelectorAll("[data-who]").forEach(b=>b.onclick=()=>{rwho=b.dataset.who;renderReport()});
   $("vReport").querySelectorAll("[data-day]").forEach(b=>b.onclick=()=>{rday=b.dataset.day;renderReport()});
   if($("rDay"))$("rDay").onchange=e=>{if(e.target.value){rday=e.target.value;renderReport()}};
   if($("gSave"))$("gSave").onclick=async()=>{const v=id=>Math.max(0,parseInt($(id).value,10)||0);const ng={daily:Math.max(1,v("gD")),pts:{call:v("gP1"),interested:v("gP2"),visit:v("gP3"),agreed:v("gP4")}};goals=ng;try{await db.doc("meta/goals").set(ng);toast("انحفظ الهدف والنقاط ✓")}catch(e){toast("ما انحفظ، جربي مرة ثانية")}render()};
@@ -736,7 +742,7 @@ async function classifyNotes(){if(classifying||!db||!canWrite)return;classifying
 function regAt(s){return s.formTs||(s.formAt||"")}
 function isNewReg(s){return srcOf(s).includes("form")}
 let taskGov="",taskShown=25,taskKind="",taskLab="";try{taskKind=localStorage.getItem("taskKind")||"";taskLab=localStorage.getItem("taskLab")||""}catch(e){}try{taskGov=localStorage.getItem("taskGov")||""}catch(e){}
-function mineDue(s){const c=s.calls||[];return due(s)&&!(c.length&&c.every(x=>x.src))}
+function mineDue(s){const c=s.calls||[];if(emp){const l=c.filter(x=>x.outcome!=="fixnum").slice(-1)[0];if(!l||l.by!==me)return false}return due(s)&&!(c.length&&c.every(x=>x.src))}
 function badN(){const A=all();$("bdN").textContent=A.filter(s=>s.status==="badnum"&&s.rating!=="black").length||"";$("blN").textContent=A.filter(s=>s.rating==="black").length||""}
 const RATES=[["good","⭐ ممتازة"],["ok","👍 جيدة"],["weak","👎 ضعيفة"],["black","🚫 Black list"]],RTL=Object.fromEntries(RATES);
 function openBl(cur){$("blMS").textContent=cur.name;$("blR").value=$("rNote")?$("rNote").value.trim():"";$("blE").hidden=true;$("blModal").hidden=false;setTimeout(()=>$("blR").focus(),50);
@@ -753,7 +759,7 @@ function renderBad(){const A=all().filter(s=>s.status==="badnum"&&s.rating!=="bl
    (A.length?`<div class="list">${A.map(s=>card(s,ex(s))).join("")}</div>`:`<div class="empty">ماكو أرقام غير صحيحة ✓</div>`)}
 let me="",isOwn=false,userNS=null,pnames={},pAsked=new Set();
 const GDEF={daily:20,pts:{call:1,interested:3,visit:5,agreed:10}};let goals=JSON.parse(JSON.stringify(GDEF));
-async function initUser(){try{userNS=await claude.use("user");if(userNS){me=(await userNS.id())||"";isOwn=!!(await userNS.isOwner())}}catch(e){console.warn(e)}render()}
+async function initUser(){try{userNS=await claude.use("user");if(userNS){me=(await userNS.id())||"";isOwn=!!(await userNS.isOwner());await needNames([me])}}catch(e){console.warn(e)}render()}
 async function loadGoals(){try{const m=await db.doc("meta/goals").get();if(m.exists){const v=m.data()||{};goals={daily:+v.daily||GDEF.daily,pts:{...GDEF.pts,...(v.pts||{})}}}}catch(e){console.warn(e)}render()}
 function realCalls(s){return(s.calls||[]).filter(c=>!c.src&&c.outcome!=="fixnum"&&c.at)}
 function ptsOf(c){return(+goals.pts.call||0)+(+goals.pts[c.outcome]||0)}
@@ -768,7 +774,7 @@ function renderTasks(){const t=today(),A=all(),now=new Date(),hm=pad(now.getHour
   const late=fu.filter(s=>s.next<t),tod=fu.filter(s=>s.next===t);
   const ex=s=>{const c=(s.calls||[]).filter(x=>!x.src).slice(-1)[0]||{};const lt=s.next<t||(s.nextTime&&s.nextTime<hm);
     return`<span class="apb${lt?" now":""}">⏰ ${s.next<t?"كان المفروض "+esc(fmtD(s.next)):"اليوم"}${s.nextTime?" الساعة "+esc(s.nextTime):""}</span>`+(s.status==="wa"&&waNext(s)?`<span class="apb wabadge">💬 الجاية: ${esc(waLbl(waNext(s)))}</span>`:"")+(c.notes?`<span title="${esc(c.notes)}">آخر ملاحظة: ${esc(c.notes.length>70?c.notes.slice(0,70)+"…":c.notes)}</span>`:"")};
-  const doneToday=A.reduce((k,s)=>k+(s.calls||[]).filter(c=>!c.src&&!c.ch&&c.at&&c.at.startsWith(t)).length,0),waToday=A.reduce((k,s)=>k+(s.calls||[]).filter(c=>c.ch==="wa"&&c.at&&c.at.startsWith(t)).length,0);
+  const doneToday=A.reduce((k,s)=>k+(s.calls||[]).filter(c=>!c.src&&!c.ch&&(!emp||c.by===me)&&c.at&&c.at.startsWith(t)).length,0),waToday=A.reduce((k,s)=>k+(s.calls||[]).filter(c=>c.ch==="wa"&&c.at&&c.at.startsWith(t)).length,0);
   const n=ap.length+fu.length;
   $("vTasks").innerHTML=W`<h2 class="vh">مهام اليوم ${fmtD(t)}</h2>${goalCard()}<p class="note" style="margin:0 0 12px">المدارس اللي اتصلتي بيها وحددتي وقت ترجعين تتواصلين وياها، والمواعيد اللي حجزتيها. سويتي ${doneToday} اتصال${waToday?" و"+waToday+" رسالة واتساب":""} اليوم. لمن تتصلين وتسجلين النتيجة تطلع المدرسة من هنا، وإذا حددتي متابعة جديدة ترجع تطلع بيومها.</p>`+
    (ap.length?`<section class="tsec"><h3>📅 مواعيد اليوم <span class="tag s-visit">${ap.length}</span></h3>${ap.map(apRow).join("")}</section>`:"")+
@@ -801,7 +807,7 @@ function findCsv(res){const texts=[];const walk=(v,d)=>{if(v==null||d>7)return;i
   for(const s of texts){let c=s;const t=s.trim();if(/^[A-Za-z0-9+/=\s]+$/.test(t)&&t.length>40){try{const b=atob(t.replace(/\s+/g,""));c=new TextDecoder("utf-8").decode(Uint8Array.from(b,x=>x.charCodeAt(0)))}catch(e){}}
     if(/اسم المدرسة/.test(c)&&c.includes(",")&&c.includes("\n"))return c.replace(/^﻿/,"")}return null}
 let syncing=false;
-async function syncForm(manual){if(syncing||!db||!loaded)return;syncing=true;const S=$("syncS"),B=$("syncBtn");B.disabled=true;S.textContent="جارٍ قراءة شيت الفورم من Google Drive…";
+async function syncForm(manual){if(emp||syncing||!db||!loaded)return;syncing=true;const S=$("syncS"),B=$("syncBtn");B.disabled=true;S.textContent="جارٍ قراءة شيت الفورم من Google Drive…";
   try{const mcp=await claude.use("mcp");if(!mcp)throw{code:"no_mcp"};
     const res=await mcp.callTool("Google Drive","download_file_content",{fileId:FORM_ID,exportMimeType:"text/csv"});
     const csv=findCsv(res&&res.payload!==undefined?res.payload:res);if(!csv)throw{code:"no_csv"};
@@ -926,7 +932,7 @@ async function upSave(plan){if(!db){toast("التخزين غير متوفر حا
     const np=String(rec.phone).split(" / ").filter(p=>pkey(p)&&!phones(cur).map(pkey).includes(pkey(p)));if(np.length&&cur.phone)upd.phone=cur.phone+" / "+np.join(" / ");else if(np.length)upd.phone=np.join(" / ");
     if(rec.note&&!(cur.note||"").includes(rec.note))upd.note=(cur.note?cur.note+" | ":"")+nm+": "+rec.note;
     schools.set(s.id,{...cur,...upd});jobs.push(()=>write(s.id,()=>C0.doc(s.id).update(upd)).then(tick))});
-  for(let i=0;i<jobs.length;i+=8)await Promise.all(jobs.slice(i,i+8).map(f=>f()));
+  for(let i=0;i<jobs.length;i+=50)await Promise.all(jobs.slice(i,i+50).map(f=>f()));
   $("upModal").hidden=true;if(!BB){sheet="u:"+nm;try{localStorage.setItem("sheet",sheet)}catch(x){}}shown=100;setView("list");render();
   toast(W`انضاف الشيت «${nm}»: ${plan.add.length} مدرسة جديدة و${plan.match.length} موجودة أصلاً`)}
 $("upBtn").onclick=openUp;
@@ -1074,6 +1080,7 @@ const timer=setTimeout(()=>{if(!loaded)$("count").textContent="البيانات 
   applySheet();
   try{db=window.claude?await claude.use("db"):null}catch(e){db=null}
   if(!db){clearTimeout(timer);$("count").textContent="";banner("التخزين غير متوفر بهذا العرض. حدّثي الصفحة وادخلي بالرمز.");loaded=true;render();return}
+  try{const u=await claude.use("user");me=await u.id();emp=!(await u.isOwner());if(emp){sheet="biz";applySheet();["gsBtn","dupBtn","upBtn"].forEach(i=>$(i).hidden=true)}else staff=await u.staff()}catch(e){console.warn(e)}
   db.collection("schools").limit(1000).onSnapshot(snap=>{
     const m=new Map();snap.docs.forEach(d=>{const v=d.data();if(v)m.set(d.id,{id:d.id,...v,status:NORM(v.status),calls:(v.calls||[]).map(c=>c&&c.outcome&&NORM(c.outcome)!==c.outcome?{...c,outcome:NORM(c.outcome)}:c)})});
     SCH=m;if(!isB())schools=SCH;if(!snap.metadata.fromCache){if(loaded)gsSoon();else gsSeen=true;loaded=true;clearTimeout(timer);banner("");checkImport();if(!loadWaTpl.done){loadWaTpl.done=1;loadWaTpl();loadGoals();initUser();bizInit();setTimeout(gsAuto,1500)}if(!syncForm.started){syncForm.started=true;setTimeout(()=>syncForm(false),300)}}else if(m.size)loaded=true;
