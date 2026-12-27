@@ -166,10 +166,10 @@
     if (tool !== "download_file_content") throw new ApiError("unsupported");
     return { payload: (await call("csv", { file: a.fileId })).csv };
   } };
-  // الدخول بالرمز بس، فكل الاتصالات تنحسب للمستخدم الأول بتاب الإعدادات (users)
-  const myId = () => Object.keys(info.users || {})[0] || "owner";
+  // كل موظف إله رمز، والسكربت يرجع هويته (me). رمز صاحبة البرنامج ينحسب للمستخدم الأول بتاب الإعدادات (users)
+  const myId = () => info.me || Object.keys(info.users || {})[0] || "owner";
   const user = {
-    id: async () => myId(), isOwner: async () => true,
+    id: async () => myId(), isOwner: async () => !info.me, staff: async () => info.emps || [],
     profiles: async ids => Object.fromEntries(ids.map(i => [i, { name: i.startsWith("n:") ? i.slice(2) : ((info.users || {})[i] || [""])[0] }]))
   };
   const downloads = { async save({ filename, data }) {
