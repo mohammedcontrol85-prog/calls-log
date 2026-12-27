@@ -288,7 +288,7 @@ table.rt{font-size:15px}table.rt td.nt,table.rt thead th{font-size:14px}
     <select id="fStatus" aria-label="حالة الرد"></select>
     <select id="fGov" aria-label="المحافظة"><option value="">كل المحافظات</option></select>
     <select id="fKind" hidden aria-label="نوع المدرسة"><option value="">النوع: الكل</option><option value="أهلية">أهلية</option><option value="حكومية">حكومية</option><option value="?">نوع غير معروف</option></select>
-    <select id="fProg" hidden aria-label="البرنامج"></select>
+    <select id="fSec" hidden aria-label="القطاع"></select>
     <select id="fLab" hidden aria-label="مختبر الحاسوب"><option value="">المختبر: الكل</option><option value="نعم">عندها مختبر</option><option value="لا">بدون مختبر</option><option value="?">مختبر غير معروف</option></select>
     <select id="fCalled" aria-label="حالة التواصل"><option value="">التواصل: الكل</option><option value="no">بعد ما تواصلنا</option><option value="yes">تواصلنا وياها</option></select>
     <label><input type="checkbox" id="fPhone"> عندها رقم</label>
@@ -315,8 +315,8 @@ table.rt{font-size:15px}table.rt td.nt,table.rt thead th{font-size:14px}
 <div class="modal" id="blModal" hidden role="dialog" aria-modal="true" aria-labelledby="blMT"><div class="mbox" style="width:min(480px,100%)"><div class="mhead" style="background:#1b1b1f;color:#fff"><h2 id="blMT">🚫 إضافة للـ Black list</h2><button class="x" id="blMX" aria-label="إغلاق" style="color:#fff">×</button></div><div class="mbody"><p id="blMS" style="margin:0 0 10px;font-weight:700"></p><label class="f">شنو سبب هذا القرار؟<textarea id="blR" rows="4" placeholder="مثلاً: رفضوا بطريقة سيئة، طلبوا ما نتصل بيهم مرة ثانية، مو جدّيين…"></textarea></label><p class="note" id="blE" style="color:#c0392b" hidden>اكتبي السبب حتى نحفظ القرار.</p><div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="blOk" style="background:#1b1b1f">تأكيد الإضافة للـ Black list</button><button class="btn ghost" id="blNo">إلغاء</button></div></div></div></div>
 <div class="modal" id="waModal" hidden role="dialog" aria-modal="true" aria-labelledby="waMT"><div class="mbox" style="width:min(620px,100%)"><div class="mhead" style="background:#25d366;color:#fff"><h2 id="waMT">💬 نص رسائل الواتساب</h2><button class="x" id="waMX" aria-label="إغلاق" style="color:#fff">×</button></div><div class="mbody" id="waMB"></div></div></div>
 <div class="modal" id="apModal" hidden role="dialog" aria-modal="true" aria-labelledby="apMT"><div class="mbox"><div class="mhead"><h2 id="apMT">🔔 تذكير بالمواعيد</h2><button class="x" id="apMX" aria-label="إغلاق">×</button></div><div class="mbody" id="apMB"></div></div></div>
-<script src="config.js?v=7"></script>
-<script src="bridge.js?v=7"></script>
+<script src="config.js?v=8"></script>
+<script src="bridge.js?v=8"></script>
 <script>
 {
 const STS=[["new","ما اتصلنا بعد"],["noanswer","لا رد"],["followup","متابعة"],["interested","مهتمة"],["visit","موعد زيارة"],["agreed","وافقت"],["refused","رفضت"],["wa","واتساب مرسل"],["badnum","الرقم غير صحيح"]];
@@ -363,8 +363,9 @@ function buildBiz(){const m=new Map(),E={area:"",note:"",status:"new",calls:[],l
   biz.forEach(b=>{const o=bizC.get(b.id);if(o&&o.deleted)return;m.set(b.id,{...E,name:b.name||b.person,desc:dash(b.desc),contact:dash(b.person),role:/^(applicant|none|—)$/i.test(b.role)?"":b.role,phone:dash(b.phone),email:dash(b.email),gov:dash(b.gov)?normGov(bgov(b.gov)):"",prog:dash(b.prog),pstat:dash(b.pstat),det:dash(b.det),source:"شيت «businesses data base»",...o,id:b.id,_b:1})});
   bizC.forEach((o,id)=>{if(!m.has(id)&&o.name&&!o.deleted)m.set(id,{...E,...o,id,_b:1})});
   BIZ=m;if(isB())schools=BIZ}
-const progsOf=s=>String(s.prog||"").split(/,\s*/).filter(Boolean);
-const STATIC=[];
+const SECTORS=["تجارة","صناعة","مصارف وتمويل","اتصالات وتكنولوجيا","صحة","تعليم وتدريب","نفط وطاقة","مقاولات وعقارات","مطاعم وسياحة","نقل","زراعة","دوائر حكومية","منظمات","أخرى"];
+const sectors=()=>[...new Set([...SECTORS,...all().map(s=>s.sector).filter(Boolean)])];
+const STATIC=[],QPH=$("q").placeholder;
 function applySheet(){const b=isB();schools=b?BIZ:SCH;ST=b?STB:STS;STL=Object.fromEntries(ST);
   if(!STATIC.length)document.querySelectorAll("#addBtn,#tabs,.filters,#dpMT").forEach(r=>{const w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT);while(w.nextNode())if(/مدرسة|مدارس/.test(w.currentNode.data))STATIC.push([w.currentNode,w.currentNode.data])});
   APT.forEach(x=>{x[1]=APL[x[0]]=b&&x[0]==="training"?"ورشة لأبناء الموظفين":W(APLS[x[0]])});
@@ -372,9 +373,9 @@ function applySheet(){const b=isB();schools=b?BIZ:SCH;ST=b?STB:STS;STL=Object.fr
   document.title=b?"سجل اتصالات الشركات والمؤسسات":"سجل اتصالات المدارس";document.querySelector("h1").textContent=document.title;
   document.querySelector(".sub").textContent=b?"IoT KIDS · عروض لأبناء الموظفين":"IoT KIDS · عرض التعاون المشترك على المدارس";
   $("pane").setAttribute("aria-label",W("تفاصيل المدرسة"));
-  document.querySelector(".sync").hidden=b;$("fNom").closest("label").hidden=b;$("fProg").hidden=!b;$("lPills").hidden=b;}
+  document.querySelector(".sync").hidden=b;$("fNom").closest("label").hidden=b;$("fSec").hidden=!b;$("lPills").hidden=b;$("govbar").hidden=b;["sort","fStatus","fCalled"].forEach(i=>$(i).hidden=b);["fPhone","fPrem"].forEach(i=>$(i).closest("label").hidden=b);$("q").placeholder=b?"ابحثي بالاسم أو الرقم أو الشخص":QPH;}
 function switchSheet(v){if(openId||$("pane").classList.contains("show"))closePane();sheet=v;try{localStorage.setItem("sheet",v)}catch(x){}
-  shown=100;filt="all";["fGov","fLab","fCalled","fKind","fProg","q"].forEach(i=>$(i).value="");["fPhone","fNom","fPrem"].forEach(i=>$(i).checked=false);rg="";rday="";applySheet();render()}
+  shown=100;filt="all";["fGov","fLab","fCalled","fKind","fSec","q"].forEach(i=>$(i).value="");["fPhone","fNom","fPrem"].forEach(i=>$(i).checked=false);rg="";rday="";applySheet();render()}
 function all(){return isB()?raw():sheet?raw().filter(s=>srcOf(s).includes(sheet)):raw()}
 const GOVS=[["بغداد",/بغداد|baghdad|الكرخ|الرصافة/i],["البصرة",/البصرة|البصره|basra/i],["النجف",/النجف|najaf/i],["كربلاء",/كربلاء|karbala/i],["كركوك",/كركوك|kirkuk/i],["واسط",/واسط|الكوت|wasit/i],["بابل",/بابل|الحلة|babil|babylon/i],["نينوى",/نينوى|الموصل|mosul|nineveh|ninawa/i],["أربيل",/اربيل|أربيل|erbil/i],["السليمانية",/السليمانية|sulay/i],["دهوك",/دهوك|duhok/i],["الأنبار",/الانبار|الأنبار|الرمادي|الفلوجة|anbar/i],["ديالى",/ديالى|بعقوبة|diyala/i],["صلاح الدين",/صلاح الدين|تكريت|سامراء/i],["الديوانية",/الديوانية|القادسية|diwan/i],["ذي قار",/ذي قار|الناصرية|dhi ?qar/i],["ميسان",/ميسان|العمارة|maysan/i],["المثنى",/المثنى|السماوة|muthanna/i]];
 function normGov(t){t=String(t||"").trim();if(!t)return"";for(const[g,r]of GOVS)if(r.test(t))return g;return t}
@@ -421,7 +422,7 @@ function renderStats(){
   const up=appts().filter(x=>!x.done&&x.date>=t).length;$("apN").textContent=up||"";
   $("todayList").innerHTML=dl.slice(0,10).map(s=>`<button class="chip${s.next<t?" late":""}" data-open="${esc(s.id)}">${esc(s.name)} · ${s.next<t?"متأخرة "+esc(fmtD(s.next)):"اليوم"}</button>`).join("")+(dl.length>10?`<button class="chip" data-f="due" style="font-weight:700">عرض كل المتابعات (${dl.length})</button>`:"");
 }
-function matches(s,q){if(!q)return true;const h=[s.name,s.desc,s.email,s.prog,s.area,gov(s),s.formNote,s.stage,s.phone,s.contact,s.note,s.nomBy,...(s.calls||[]).map(c=>c.notes)].join(" ").toLowerCase();return q.split(/\s+/).every(w=>h.includes(w))}
+function matches(s,q){if(!q)return true;const h=[s.name,s.sector,s.desc,s.email,s.prog,s.area,gov(s),s.formNote,s.stage,s.phone,s.contact,s.note,s.nomBy,...(s.calls||[]).map(c=>c.notes)].join(" ").toLowerCase();return q.split(/\s+/).every(w=>h.includes(w))}
 function renderList(){
   if(!loaded)return;
   if(isB()&&(!bizLoaded||bizErr)){$("count").textContent=bizErr?"ما كدرت أحمّل الشركات. حدّثي الصفحة بعد شوية.":"جارٍ تحميل الشركات…";$("list").innerHTML="";$("moreBtn").hidden=true;return}
@@ -432,9 +433,10 @@ function renderList(){
   if($("fNom").checked)a=a.filter(s=>s.nominated);
   if($("fPrem").checked)a=a.filter(s=>s.premium);
   const fg=$("fGov").value,fl=$("fLab").value,fc=$("fCalled").value,fk=$("fKind").value;
-  if(isB()){const c={},cur=$("fProg").value;all().forEach(s=>progsOf(s).forEach(p=>c[p]=(c[p]||0)+1));
-    $("fProg").innerHTML='<option value="">كل البرامج</option>'+Object.keys(c).sort((x,y)=>c[y]-c[x]).map(p=>`<option value="${esc(p)}">${esc(p)} (${c[p]})</option>`).join("");$("fProg").value=c[cur]?cur:"";
-    const fp=$("fProg").value;if(fp)a=a.filter(s=>progsOf(s).includes(fp))}
+  if(isB()){const c={},cur=$("fSec").value;all().forEach(s=>{const k=s.sector||"";c[k]=(c[k]||0)+1});
+    const ks=Object.keys(c).filter(Boolean).sort((x,y)=>c[y]-c[x]);if(ks.length&&c[""])ks.push("");
+    $("fSec").innerHTML='<option value="">كل القطاعات</option>'+ks.map(k=>`<option value="${esc(k||"?")}">${esc(k||"بدون قطاع")} (${c[k]})</option>`).join("");$("fSec").value=ks.includes(cur==="?"?"":cur)?cur:"";
+    const f=$("fSec").value;if(f)a=a.filter(s=>(s.sector||"?")===f)}
   if(fg)a=a.filter(s=>gov(s)===fg);if(fc)a=a.filter(s=>contacted(s)===(fc==="yes"));
   const kc=k=>a.filter(s=>(!k||kindOf(s)===k)&&(!fl||labOf(s)===fl)).length,lc=k=>a.filter(s=>(!fk||kindOf(s)===fk)&&(!k||labOf(s)===k)).length;
   const pl=(name,cur,opts,cf)=>`<div class="pills" role="group">${opts.map(([v,l])=>`<button class="pill${cur===v?" on":""}" data-${name}="${v}">${l} <small>${cf(v)}</small></button>`).join("")}</div>`;
@@ -444,16 +446,16 @@ function renderList(){
   const by=(f)=>(x,y)=>String(f(x)||"").localeCompare(String(f(y)||""),"ar");
   if(srt==="name")a.sort(by(s=>s.name));else if(srt==="area")a.sort(by(s=>s.area));else if(srt==="last")a.sort((x,y)=>String(y.last||"").localeCompare(String(x.last||"")));
   else a.sort((x,y)=>(due(y)-due(x))||(!!y.premium-!!x.premium)||String(x.next||"9").localeCompare(String(y.next||"9"))||String(y.last||"").localeCompare(String(x.last||""))||(phones(y).length>0)-(phones(x).length>0));
-  const act=[filt!=="all",$("fGov").value,$("fLab").value,$("fCalled").value,$("fKind").value,$("fProg").value,$("fPhone").checked,$("fNom").checked,$("fPrem").checked,q].filter(Boolean).length;
+  const act=[filt!=="all",$("fGov").value,$("fLab").value,$("fCalled").value,$("fKind").value,$("fSec").value,$("fPhone").checked,$("fNom").checked,$("fPrem").checked,q].filter(Boolean).length;
   $("count").innerHTML=esc(a.length+W(" مدرسة")+(a.length!==all().length?" من "+all().length:""))+(act?` · <button class="chip" id="clearF">مسح كل الفلاتر</button>`:"");
   $("list").innerHTML=a.length?a.slice(0,shown).map(s=>card(s)).join(""):`<div class="empty">${schools.size?W("ماكو مدارس تطابق البحث."):W("القائمة فارغة. أضيفي أول مدرسة من زر + مدرسة جديدة.")}</div>`;
-  $("moreBtn").hidden=a.length<=shown;const cf=$("clearF");if(cf)cf.onclick=()=>{["fGov","fLab","fCalled","fKind","fProg","q"].forEach(i=>$(i).value="");$("fPhone").checked=false;$("fNom").checked=false;$("fPrem").checked=false;filt="all";shown=100;render()};
+  $("moreBtn").hidden=a.length<=shown;const cf=$("clearF");if(cf)cf.onclick=()=>{["fGov","fLab","fCalled","fKind","fSec","q"].forEach(i=>$(i).value="");$("fPhone").checked=false;$("fNom").checked=false;$("fPrem").checked=false;filt="all";shown=100;render()};
 }
 function nextAp(s){const t=today();return(s.appts||[]).filter(a=>!a.done&&a.date>=t).sort((x,y)=>(x.date+x.time).localeCompare(y.date+y.time))[0]}
 function apBadge(s){const a=nextAp(s);if(!a)return"";const t=today(),tm=addDays(1),w=a.date===t?"اليوم":a.date===tm?"باچر":fmtD(a.date).slice(0,5);return`<span class="apb${a.date===t?" now":""}">📅 ${esc(APL[a.type]||"موعد")} ${w}${a.time?" "+esc(a.time):""}</span>`}
 function card(s,extra){const st=s.status||"new";return`<button class="sc" data-open="${esc(s.id)}">
     <span class="nm">${s.premium?W('<span title="مدرسة مميزة">⭐ </span>'):""}${s.nominated?'<span class="star" title="مرشّحة من طالب">★ </span>':""}${s._b?`<bdi>${esc(s.name)}</bdi>`:esc(s.name)}</span><span class="tag s-${esc(st)}">${esc(STL[st]||st)}</span>
-    <span class="meta">${apBadge(s)}${extra||""}${srcOf(s).map(k=>`<span class="imp">${k==="form"?"فورم":k==="base"?W("المدارس"):k.startsWith("u:")?esc(k.slice(2)):"يدوي"}</span>`).join("")}<span class="lab ${kindOf(s)==="حكومية"?"n":"y"}" style="${kindOf(s)==="?"?"display:none":""}">${esc(kindOf(s))}</span><span>${esc(gov(s))}${s.area&&gov(s)!==s.area?" · "+esc(s.area):""}</span>${s.lab==="نعم"?'<span class="lab y">مختبر ✓</span>':s.lab==="لا"?'<span class="lab n">بدون مختبر</span>':""}${s.formNote&&!(s.calls||[]).length?'<span>تواصل سابق (بالشيت)</span>':""}${phones(s).length?`<span class="ltr">${esc(phones(s)[0])}</span>`:"<span>بدون رقم</span>"}${s.contact&&s.contact!==s.name?`<span>${esc(s.contact)}${s.role?" ("+esc(RL[s.role]||(s._b?s.role:""))+")":""}</span>`:""}${s.prog?`<span>${esc(s.prog)}</span>`:""}${s.last?`<span>آخر اتصال ${esc(fmtD(s.last))}</span>`:""}${s.next?`<span${due(s)?' style="color:#c0392b;font-weight:700"':""}>متابعة ${esc(fmtD(s.next))}</span>`:""}</span></button>`}
+    <span class="meta">${apBadge(s)}${extra||""}${srcOf(s).map(k=>`<span class="imp">${k==="form"?"فورم":k==="base"?W("المدارس"):k.startsWith("u:")?esc(k.slice(2)):"يدوي"}</span>`).join("")}<span class="lab ${kindOf(s)==="حكومية"?"n":"y"}" style="${kindOf(s)==="?"?"display:none":""}">${esc(kindOf(s))}</span><span>${esc(gov(s))}${s.area&&gov(s)!==s.area?" · "+esc(s.area):""}</span>${s.lab==="نعم"?'<span class="lab y">مختبر ✓</span>':s.lab==="لا"?'<span class="lab n">بدون مختبر</span>':""}${s.formNote&&!(s.calls||[]).length?'<span>تواصل سابق (بالشيت)</span>':""}${phones(s).length?`<span class="ltr">${esc(phones(s)[0])}</span>`:"<span>بدون رقم</span>"}${s.contact&&s.contact!==s.name?`<span>${esc(s.contact)}${s.role?" ("+esc(RL[s.role]||(s._b?s.role:""))+")":""}</span>`:""}${s.sector?`<span class="lab y">${esc(s.sector)}</span>`:""}${s.prog?`<span>${esc(s.prog)}</span>`:""}${s.last?`<span>آخر اتصال ${esc(fmtD(s.last))}</span>`:""}${s.next?`<span${due(s)?' style="color:#c0392b;font-weight:700"':""}>متابعة ${esc(fmtD(s.next))}</span>`:""}</span></button>`}
 function badges(){if(view!=="tasks"){const v=view;view="tasks";renderTasks();view=v}}
 function soonAppts(){const t=today(),tm=addDays(1);return appts().filter(a=>!a.done&&(a.date===t||a.date===tm)).sort((x,y)=>(x.date+(x.time||"")).localeCompare(y.date+(y.time||"")))}
 function apAlert(){const now=new Date(),hm=pad(now.getHours())+":"+pad(now.getMinutes()),t=today();
@@ -543,7 +545,7 @@ function renderPane(isNew){
       <label class="f full">اسم المدرسة<input id="iName" required value="${esc(s.name)}"></label>
       <label class="f">المحافظة<input id="iGov" list="govL" value="${esc(s.gov||(isNew?"":gov(s)))}"><datalist id="govL">${GOVS.map(g=>`<option value="${g[0]}">`).join("")}</datalist></label>
       <label class="f">المنطقة / المديرية<input id="iArea" value="${esc(s.area)}"></label>
-      ${B?`<label class="f full">شنو شغلها؟<input id="iDesc" value="${esc(s.desc||"")}"></label><label class="f full">الإيميل<input id="iEmail" class="ltr" inputmode="email" value="${esc(s.email||"")}"></label>`:W`<label class="f">نوع المدرسة<select id="iKind"><option value="">ما معروف</option><option${kindOf(s)==="أهلية"?" selected":""}>أهلية</option><option${kindOf(s)==="حكومية"?" selected":""}>حكومية</option></select></label>
+      ${B?`<label class="f">القطاع<select id="iSec"><option value="">غير محدد</option>${sectors().map(x=>`<option${s.sector===x?" selected":""}>${esc(x)}</option>`).join("")}</select></label><label class="f full">شنو شغلها؟<input id="iDesc" value="${esc(s.desc||"")}"></label><label class="f full">الإيميل<input id="iEmail" class="ltr" inputmode="email" value="${esc(s.email||"")}"></label>`:W`<label class="f">نوع المدرسة<select id="iKind"><option value="">ما معروف</option><option${kindOf(s)==="أهلية"?" selected":""}>أهلية</option><option${kindOf(s)==="حكومية"?" selected":""}>حكومية</option></select></label>
       <label class="f">مختبر حاسوب؟<select id="iLab"><option value="">ما معروف</option><option value="نعم"${s.lab==="نعم"?" selected":""}>نعم عندها</option><option value="لا"${s.lab==="لا"?" selected":""}>لا ماعدها</option></select></label>
       <label class="f">المرحلة<input id="iStage" value="${esc(s.stage)}" placeholder="ابتدائي، متوسط، كل المراحل…"></label>`}
       <label class="f full">رقم الهاتف (أكثر من رقم افصليهم بـ /)<input id="iPhone" class="ltr" inputmode="tel" value="${esc(s.phone)}"></label>
@@ -599,7 +601,7 @@ function renderPane(isNew){
     write(id,C=>C.doc(id).update(upd)).then(()=>toast(k==="black"?W("انضافت المدرسة للـ Black list، ما تطلع بالمدارس ولا بالمهام"):k?"انحفظ التقييم ✓":W("رجعت المدرسة لقائمة المدارس ✓")));
     if(k==="black"||cur.rating==="black")closePane();else renderPane();render()};
   $("infoF").onsubmit=e=>{e.preventDefault();
-    const v={name:$("iName").value.trim(),gov:normGov($("iGov").value),...(isB()?{desc:$("iDesc").value.trim(),email:$("iEmail").value.trim()}:{lab:$("iLab").value,kind:$("iKind").value,stage:$("iStage").value.trim(),nominated:$("iNom").checked,nomBy:$("iNomBy").value.trim()}),area:$("iArea").value.trim(),phone:$("iPhone").value.trim(),contact:$("iContact").value.trim(),role:$("iRole").value.trim(),fb:(v=>/^https?:\/\//i.test(v)||!v?v:"https://"+v)($("iFb").value.trim()),ig:(v=>/^https?:\/\//i.test(v)||!v?v:/^@?[\w.]+$/.test(v)?"https://www.instagram.com/"+v.replace(/^@/,"")+"/":"https://"+v)($("iIg").value.trim()),note:$("iNote").value.trim()};
+    const v={name:$("iName").value.trim(),gov:normGov($("iGov").value),...(isB()?{sector:$("iSec").value,desc:$("iDesc").value.trim(),email:$("iEmail").value.trim()}:{lab:$("iLab").value,kind:$("iKind").value,stage:$("iStage").value.trim(),nominated:$("iNom").checked,nomBy:$("iNomBy").value.trim()}),area:$("iArea").value.trim(),phone:$("iPhone").value.trim(),contact:$("iContact").value.trim(),role:$("iRole").value.trim(),fb:(v=>/^https?:\/\//i.test(v)||!v?v:"https://"+v)($("iFb").value.trim()),ig:(v=>/^https?:\/\//i.test(v)||!v?v:/^@?[\w.]+$/.test(v)?"https://www.instagram.com/"+v.replace(/^@/,"")+"/":"https://"+v)($("iIg").value.trim()),note:$("iNote").value.trim()};
     if(!v.name){toast(W("اكتبي اسم المدرسة"));return}
     if(!db){toast("التخزين غير متوفر حالياً");return}
     if(isNew){const ref=curCol().doc();const doc={...v,source:"إضافة يدوية",status:"new",calls:[],last:"",next:"",created:stamp()};
@@ -654,15 +656,15 @@ function reportData(){const t=today(),from=rp==="today"?t:rp==="week"?weekStart(
 let rtab="overview",rday="",rwho="";
 function callLog(ids,calls){if(!isB()||!ids.length)return"";const w=ids.includes(rwho)?rwho:ids[0],L=calls.filter(c=>c.by===w).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
   return`<div class="card" style="margin-top:12px"><h3>سجل اتصالات كل موظف</h3><div class="pills" style="margin-bottom:10px">${ids.map(k=>`<button class="pill${k===w?" on":""}" data-who="${esc(k)}">${esc(byName(k))} <small>${calls.filter(c=>c.by===k).length}</small></button>`).join("")}</div>${L.length?`<div class="tw"><table class="rt"><thead><tr><th>الوقت</th><th>${W("المدرسة")}</th><th>النتيجة</th><th>حجينا ويا</th><th>المتابعة</th><th>الملاحظات</th></tr></thead><tbody>${L.slice(0,300).map(c=>`<tr><td>${esc(fmtD(c.at))} ${esc(c.at.slice(11,16))}</td><td><button class="lnk2" data-open="${esc(c.s.id)}">${esc(c.s.name)}</button></td><td><span class="tag s-${esc(c.outcome)}">${esc(STL[c.outcome]||c.outcome)}</span></td><td>${esc(c.who||"")}</td><td>${c.next?esc(fmtD(c.next)):""}</td><td>${esc(c.notes||"")}</td></tr>`).join("")}</tbody></table></div>${L.length>300?'<p class="note">هاي آخر 300 اتصال.</p>':""}`:'<p class="note">ماكو اتصالات بهذي الفترة.</p>'}</div>`}
-function progCard(S){const M=new Map();S.forEach(s=>progsOf(s).forEach(p=>{const r=M.get(p)||[0,0,0];r[0]++;if(contacted(s))r[1]++;if(["interested","visit","agreed","sent"].includes(s.status))r[2]++;M.set(p,r)}));
-  return`<div class="card" style="margin-top:12px"><h3>حسب البرنامج</h3><p class="note" style="margin:0 0 8px">الشركة المشتركة بأكثر من برنامج تنحسب بكل واحد.</p><div class="tw"><table class="rt"><thead><tr><th>البرنامج</th><th class="n">الشركات</th><th class="n">تواصلنا</th><th class="n">مهتمة+</th></tr></thead><tbody>${[...M].sort((a,b)=>b[1][0]-a[1][0]).map(([p,r])=>`<tr><td>${esc(p)}</td><td class="n">${r[0]}</td><td class="n">${r[1]}</td><td class="n">${r[2]}</td></tr>`).join("")}</tbody></table></div></div>`}
+function sectorCard(S){const M=new Map();S.forEach(s=>{const p=s.sector||"غير محدد",r=M.get(p)||[0,0,0];r[0]++;if(contacted(s))r[1]++;if(["interested","visit","agreed","sent"].includes(s.status))r[2]++;M.set(p,r)});
+  return`<div class="card" style="margin-top:12px"><h3>حسب القطاع</h3><div class="tw"><table class="rt"><thead><tr><th>القطاع</th><th class="n">الشركات</th><th class="n">تواصلنا</th><th class="n">مهتمة+</th></tr></thead><tbody>${[...M].sort((a,b)=>b[1][0]-a[1][0]).map(([p,r])=>`<tr><td>${esc(p)}</td><td class="n">${r[0]}</td><td class="n">${r[1]}</td><td class="n">${r[2]}</td></tr>`).join("")}</tbody></table></div></div>`}
 function renderReport(){const R=reportData(),S=R.S,n=S.length,c=S.filter(contacted).length,pct=n?Math.round(c*100/n):0,t=today();
   const govs=[...new Set(all().map(gov))].sort((x,y)=>x.localeCompare(y,"ar"));
   const PL={today:"اليوم",week:"هذا الأسبوع",month:"هذا الشهر",all:"من البداية"};
   const P=k=>n?Math.round(k*100/n):0,st=R.st;
   const hot=(st.interested||0)+(st.followup||0)+(st.sent||0);
   const big=(v,l,sub,cls)=>`<div class="rk ${cls||""}"><span class="rl">${l}</span><b>${v}</b>${sub?`<span class="rs">${sub}</span>`:""}</div>`;
-  const tabs=[["overview","📋 الخلاصة"],["calls","📞 الاتصالات"],["geo","🗺️ "+(isB()?"المحافظات والبرامج":"المحافظات والأنواع")],["opps","⭐ الفرص"],["team","👥 الفريق والنقاط"]];
+  const tabs=[["overview","📋 الخلاصة"],["calls","📞 الاتصالات"],["geo","🗺️ "+(isB()?"المحافظات والقطاعات":"المحافظات والأنواع")],["opps","⭐ الفرص"],["team","👥 الفريق والنقاط"]];
   let body="";
   if(rtab==="overview"){
     const funnel=[[W("كل المدارس"),n,"#c9c7bd"],["تواصلنا وياها",c,"#5b8fd0"],["تتابع وياها (مهتمة أو متابعة)",hot+(st.visit||0)+(st.agreed||0),"#e0b400"],["عدها موعد أو زيارة",(st.visit||0)+(st.agreed||0),"#d98b00"],["تم الاتفاق",st.agreed||0,"#3f9a47"]];
@@ -686,7 +688,7 @@ function renderReport(){const R=reportData(),S=R.S,n=S.length,c=S.filter(contact
     <p class="note" style="margin:8px 0 0">كل موظف يدخل بالرمز مالته، واتصالاته تنحسب باسمه.</p></div>${callLog(rows.map(r=>r[0]).filter(Boolean),R.calls)}`}
   else if(rtab==="geo"){
     body=W`<div class="card"><h3>حسب المحافظة</h3><div class="tw"><table class="rt"><thead><tr><th>المحافظة</th><th class="n">المدارس</th><th>نسبة التواصل</th><th class="n">باقي</th><th class="n">مهتمة/موعد</th><th class="n">اتفاق</th>${isB()?"":`<th class="n">عدها مختبر</th>`}</tr></thead><tbody>${[...R.G.entries()].sort((x,y)=>y[1].n-x[1].n).map(([g,r])=>`<tr><td><b>${esc(g)}</b></td><td class="n">${r.n}</td><td><span class="prog sm"><i style="width:${r.n?r.c*100/r.n:0}%"></i></span> ${r.c}</td><td class="n">${r.n-r.c}</td><td class="n">${r.hot}</td><td class="n">${r.ok}</td>${isB()?"":`<td class="n">${r.lab}</td>`}</tr>`).join("")}</tbody></table></div></div>
-    ${isB()?progCard(S):W`<div class="cards" style="margin-top:12px"><div class="card"><h3>حكومية أو أهلية</h3><table class="rt"><thead><tr><th></th><th class="n">المدارس</th><th class="n">تواصلنا</th><th class="n">مهتمة+</th></tr></thead><tbody>${[["أهلية","أهلية"],["حكومية","حكومية"],["ما معروف","?"]].map(([l,k])=>`<tr><td>${l}</td><td class="n">${R.K[k][0]}</td><td class="n">${R.K[k][1]}</td><td class="n">${R.K[k][2]}</td></tr>`).join("")}</tbody></table></div>
+    ${isB()?sectorCard(S):W`<div class="cards" style="margin-top:12px"><div class="card"><h3>حكومية أو أهلية</h3><table class="rt"><thead><tr><th></th><th class="n">المدارس</th><th class="n">تواصلنا</th><th class="n">مهتمة+</th></tr></thead><tbody>${[["أهلية","أهلية"],["حكومية","حكومية"],["ما معروف","?"]].map(([l,k])=>`<tr><td>${l}</td><td class="n">${R.K[k][0]}</td><td class="n">${R.K[k][1]}</td><td class="n">${R.K[k][2]}</td></tr>`).join("")}</tbody></table></div>
     <div class="card"><h3>مختبر الحاسوب</h3><table class="rt"><thead><tr><th></th><th class="n">المدارس</th><th class="n">تواصلنا</th></tr></thead><tbody>${[["عندها مختبر","نعم"],["بدون مختبر","لا"],["ما معروف","?"]].map(([l,k])=>`<tr><td>${l}</td><td class="n">${R.L[k][0]}</td><td class="n">${R.L[k][1]}</td></tr>`).join("")}</tbody></table></div></div>`}`}
   else{const o=S.filter(s=>["interested","visit","agreed","followup","sent"].includes(s.status));const grp=[["agreed","✅ تم الاتفاق"],["visit","📅 عدها موعد/زيارة"],["sent","📨 أرسلنا العرض"],["interested","⭐ مهتمة"],["followup","🔁 متابعة"]];
     body=o.length?grp.map(([k,h])=>{const l=o.filter(s=>s.status===k).sort((x,y)=>String(y.last||"").localeCompare(String(x.last||"")));return l.length?W`<div class="card" style="margin-bottom:12px"><h3>${h} <span class="tag s-${k}">${l.length}</span></h3><div class="tw"><table class="rt"><thead><tr><th>المدرسة</th><th>المحافظة</th><th>آخر اتصال</th><th>آخر ملاحظة</th></tr></thead><tbody>${l.map(s=>`<tr><td><button class="lnk2" data-open="${esc(s.id)}">${esc(s.name)}</button></td><td>${esc(gov(s))}</td><td>${esc(fmtD(String(s.last||"").slice(0,10)))}</td><td class="nt">${esc(((s.calls||[]).slice(-1)[0]||{}).notes||"")}</td></tr>`).join("")}</tbody></table></div></div>`:""}).join(""):'<div class="empty">بعد ماكو فرص.</div>'}
@@ -868,7 +870,7 @@ async function xlsxRows(buf){const get=await unzip(buf),P=x=>new DOMParser().par
     if(/^\d+(\.\d+)?E\+?\d+$/i.test(val))val=Number(val).toFixed(0);out[col(c.getAttribute("r")||"A")]=val});rows.push([...out].map(x=>x==null?"":String(x)))});
   return rows}
 const UPF=[["name","اسم المدرسة",/اسم المدرس|المدرسة|school|name/i,1],["phone","رقم الهاتف",/هاتف|رقم|موبايل|تلفون|phone|mobile|whats/i],["gov","المحافظة",/محافظ|gov|city|مدينة/i],["area","المنطقة / العنوان",/منطق|عنوان|مكان|area|address|location|مديرية/i],["contact","المسؤول",/مسؤول|المدير|مدير|contact|manager|principal/i],["kind","النوع (حكومية/أهلية)",/نوع|type|حكومي|اهلي/i],["lab","مختبر",/مختبر|lab/i],["stage","المرحلة",/مرحل|stage|level/i],["note","ملاحظات",/ملاحظ|note|not\b/i]];
-const UPB=[["name","اسم الشركة",/business name|company|شرك|مؤسس|جهة|name|اسم/i,1],["phone","رقم الهاتف",UPF[1][2]],["gov","المحافظة",UPF[2][2]],["area","المنطقة / العنوان",UPF[3][2]],["contact","الشخص المسؤول",/مسؤول|مدير|person|contact|manager/i],["role","صفته",/صفة|منصب|role|title/i],["email","الإيميل",/ايميل|إيميل|بريد|mail/i],["desc","الوصف",/وصف|نشاط|مجال|desc/i],["note","ملاحظات",UPF[8][2]]];
+const UPB=[["name","اسم الشركة",/business name|company|شرك|مؤسس|جهة|name|اسم/i,1],["phone","رقم الهاتف",UPF[1][2]],["gov","المحافظة",UPF[2][2]],["area","المنطقة / العنوان",UPF[3][2]],["contact","الشخص المسؤول",/مسؤول|مدير|person|contact|manager/i],["role","صفته",/صفة|منصب|role|title/i],["sector","القطاع",/قطاع|sector|industry/i],["email","الإيميل",/ايميل|إيميل|بريد|mail/i],["desc","الوصف",/وصف|نشاط|مجال|desc/i],["note","ملاحظات",UPF[8][2]]];
 const upf=()=>isB()?UPB:UPF;
 let UP=null;
 function openUp(){UP={rows:null,name:"",map:{}};$("upModal").hidden=false;$("upMT").textContent=W("⬆️ رفع شيت مدارس جديد");upStep1()}
@@ -901,7 +903,7 @@ function upPlan(){const rows=UP.rows,head=rows[0].map(h=>String(h||"").trim()),M
     const phs=v(r,"phone").split(/[\/,،\n]| و |-(?=\s*0?7)/).map(pkey).filter(Boolean),gv=normGov(BGOV[v(r,"gov")]||v(r,"gov"))||gov({area:v(r,"area")}),nk=nkey(name)+"|"+gv;
     const fk=phs[0]||"n:"+nk;if(seen.has(fk)){plan.dupInFile++;return}seen.set(fk,1);
     const nm=byN.get(nk),ex=phs.map(p=>byP.get(p)).find(Boolean)||(nm&&(!phs.length||!phones(nm).length)?nm:null);
-    const rec={name,phone:phs.join(" / ")||v(r,"phone"),gov:gv,area:v(r,"area"),contact:v(r,"contact"),kind:normKind(v(r,"kind"))||normKind(name),lab:/نعم|yes|موجود|^1$/i.test(v(r,"lab"))?"نعم":/^لا|no|غير/i.test(v(r,"lab"))?"لا":"",stage:v(r,"stage"),note:v(r,"note"),...(isB()?{desc:v(r,"desc"),email:v(r,"email"),role:v(r,"role")}:{})};
+    const rec={name,phone:phs.join(" / ")||v(r,"phone"),gov:gv,area:v(r,"area"),contact:v(r,"contact"),kind:normKind(v(r,"kind"))||normKind(name),lab:/نعم|yes|موجود|^1$/i.test(v(r,"lab"))?"نعم":/^لا|no|غير/i.test(v(r,"lab"))?"لا":"",stage:v(r,"stage"),note:v(r,"note"),...(isB()?{sector:v(r,"sector"),desc:v(r,"desc"),email:v(r,"email"),role:v(r,"role")}:{})};
     if(!phs.length)plan.noPhone++;
     if(ex)plan.match.push({s:ex,rec});else plan.add.push(rec)});
   return plan}
@@ -925,10 +927,10 @@ function upStep2(){const head=UP.rows[0].map(h=>String(h||"").trim());
 async function upSave(plan){if(!db){toast("التخزين غير متوفر حالياً");return}const B=$("upSave");B.disabled=true;$("upBack").disabled=true;const C0=curCol(),BB=isB(),nm=UP.name,t=stamp();let done=0;const total=plan.add.length+plan.match.length;
   const tick=()=>{done++;$("upP").textContent=`جارٍ الحفظ ${done} من ${total}…`};
   const jobs=[];
-  plan.add.forEach(r=>{const ref=C0.doc();const doc={name:r.name,phone:r.phone,gov:r.gov,area:r.area||r.gov,contact:r.contact,...(BB?{desc:r.desc,email:r.email,role:r.role}:{kind:r.kind,lab:r.lab,stage:r.stage}),note:r.note,source:"شيت: "+nm,upSheets:[nm],status:"new",calls:[],last:"",next:"",created:t};
+  plan.add.forEach(r=>{const ref=C0.doc();const doc={name:r.name,phone:r.phone,gov:r.gov,area:r.area||r.gov,contact:r.contact,...(BB?{sector:r.sector,desc:r.desc,email:r.email,role:r.role}:{kind:r.kind,lab:r.lab,stage:r.stage}),note:r.note,source:"شيت: "+nm,upSheets:[nm],status:"new",calls:[],last:"",next:"",created:t};
     schools.set(ref.id,{id:ref.id,_b:BB?1:undefined,...doc});jobs.push(()=>write(ref.id,()=>ref.set(doc)).then(tick))});
   plan.match.forEach(({s,rec})=>{const cur=schools.get(s.id);if(!cur)return;const upd={upSheets:[...new Set([...(cur.upSheets||[]),nm])]};
-    ["contact","area","stage","kind","lab","gov","desc","email","role"].forEach(k=>{if(!cur[k]&&rec[k])upd[k]=rec[k]});
+    ["contact","area","stage","kind","lab","gov","sector","desc","email","role"].forEach(k=>{if(!cur[k]&&rec[k])upd[k]=rec[k]});
     const np=String(rec.phone).split(" / ").filter(p=>pkey(p)&&!phones(cur).map(pkey).includes(pkey(p)));if(np.length&&cur.phone)upd.phone=cur.phone+" / "+np.join(" / ");else if(np.length)upd.phone=np.join(" / ");
     if(rec.note&&!(cur.note||"").includes(rec.note))upd.note=(cur.note?cur.note+" | ":"")+nm+": "+rec.note;
     schools.set(s.id,{...cur,...upd});jobs.push(()=>write(s.id,()=>C0.doc(s.id).update(upd)).then(tick))});
@@ -1017,7 +1019,7 @@ function dupCount(){try{const n=dupGroups().length;$("dpN").textContent=n||""}ca
 function pickPrimary(g){const sc=s=>(s.calls||[]).filter(c=>!c.src).length*100+(s.calls||[]).length*10+(s.appts||[]).length*20+(s.rating?5:0)+({o:3,n:2,f:1}[String(s.id)[0]]||0);return[...g].sort((a,b)=>sc(b)-sc(a))[0]}
 function mergeDocs(g){const p=pickPrimary(g),o=g.filter(x=>x!==p),m={...p};
   const ph=[];[p,...o].forEach(s=>String(s.phone||"").split(/\s*\/\s*/).forEach(x=>{x=x.trim();if(x&&!ph.some(y=>pkey(y)&&pkey(y)===pkey(x))&&!ph.includes(x))ph.push(x)}));m.phone=ph.join(" / ");
-  ["contact","role","area","gov","kind","lab","nomBy","formName","formNote","formNoteAt","formTs","rating","rateNote","rateAt","premium","premiumWhy","desc","email","prog","pstat","det"].forEach(k=>{if(!m[k])for(const s of o)if(s[k]){m[k]=s[k];break}});
+  ["contact","role","area","gov","kind","lab","nomBy","formName","formNote","formNoteAt","formTs","rating","rateNote","rateAt","premium","premiumWhy","sector","desc","email","prog","pstat","det"].forEach(k=>{if(!m[k])for(const s of o)if(s[k]){m[k]=s[k];break}});
   const uniq=(k,sep)=>[...new Set([p,...o].map(s=>String(s[k]||"").trim()).filter(Boolean))].join(sep);
   m.stage=uniq("stage"," ؛ ");m.source=uniq("source"," + ");m.note=[p.note,...o.map(s=>s.note?"("+s.name+") "+s.note:"")].filter(Boolean).join(" | ");
   m.calls=[p,...o].flatMap(s=>s.calls||[]).sort((a,b)=>String(a.at).localeCompare(String(b.at)));m.appts=[p,...o].flatMap(s=>s.appts||[]);
@@ -1043,13 +1045,13 @@ function renderDup(){const D=dupGroups(),sure=D.filter(d=>d.sure);dupCount();
 $("dupBtn").onclick=openDup;$("dpMX").onclick=()=>{$("dupModal").hidden=true};
 $("upMX").onclick=()=>{$("upModal").hidden=true};
 
-["q","sort","fPhone","fNom","fPrem","fGov","fLab","fCalled","fKind","fProg"].forEach(i=>$(i).addEventListener("input",()=>{shown=100;renderGov();renderList()}));
+["q","sort","fPhone","fNom","fPrem","fGov","fLab","fCalled","fKind","fSec"].forEach(i=>$(i).addEventListener("input",()=>{shown=100;renderGov();renderList()}));
 function setFilt(v){filt=v;shown=100;if(!["all","new","due"].includes(v)){if($("fCalled").value==="no")$("fCalled").value="";$("fPhone").checked=false}render()}
 $("fStatus").addEventListener("change",e=>setFilt(e.target.value));
 $("moreBtn").onclick=()=>{shown+=100;renderList()};
 function csv(){const h=[W("المدرسة"),"الشيت","المحافظة","النوع","مختبر","المنطقة","المرحلة","الهاتف","المسؤول","الصفة","مرشحة من طالب","الطالب","الحالة","آخر اتصال","المتابعة","عدد الاتصالات","آخر ملاحظة","ملاحظة عامة","مواعيد مفتوحة","ملاحظة الفورم"];
   const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
-  if(isB())return"﻿"+[["الشركة","المحافظة","المنطقة","الوصف","البرنامج","الهاتف","الإيميل","المسؤول","الصفة","الحالة","آخر اتصال","المتابعة","عدد الاتصالات","آخر ملاحظة","ملاحظة عامة","مواعيد مفتوحة"],...all().map(s=>[s.name,gov(s),s.area,s.desc,s.prog,s.phone,s.email,s.contact,s.role,STL[s.status||"new"],s.last,s.next,(s.calls||[]).length,((s.calls||[]).slice(-1)[0]||{}).notes,s.note,(s.appts||[]).filter(a=>!a.done).map(a=>a.date+" "+(a.time||"")+" "+(APL[a.type]||"")).join(" | ")])].map(r=>r.map(q).join(",")).join("\r\n");
+  if(isB())return"﻿"+[["الشركة","المحافظة","القطاع","المنطقة","الوصف","البرنامج","الهاتف","الإيميل","المسؤول","الصفة","الحالة","آخر اتصال","المتابعة","عدد الاتصالات","آخر ملاحظة","ملاحظة عامة","مواعيد مفتوحة"],...all().map(s=>[s.name,gov(s),s.sector,s.area,s.desc,s.prog,s.phone,s.email,s.contact,s.role,STL[s.status||"new"],s.last,s.next,(s.calls||[]).length,((s.calls||[]).slice(-1)[0]||{}).notes,s.note,(s.appts||[]).filter(a=>!a.done).map(a=>a.date+" "+(a.time||"")+" "+(APL[a.type]||"")).join(" | ")])].map(r=>r.map(q).join(",")).join("\r\n");
   return"﻿"+[h,...all().map(s=>{const c=(s.calls||[]).slice(-1)[0]||{};return[s.name,srcOf(s).map(srcLabel).join(" + "),gov(s),kindOf(s)==="?"?"":kindOf(s),s.lab||"",s.area,s.stage,s.phone,s.contact,RL[s.role]||"",s.nominated?"نعم":"",s.nomBy,STL[s.status||"new"],s.last,s.next,(s.calls||[]).length,c.notes,s.note,(s.appts||[]).filter(a=>!a.done).map(a=>a.date+" "+(a.time||"")+" "+(APL[a.type]||"")).join(" | "),s.formNote||""]})].map(r=>r.map(q).join(",")).join("\r\n")}
 $("exportBtn").onclick=async()=>{const data=csv();try{const dl=await claude.use("downloads");if(dl){await dl.save({filename:(isB()?"business":"school")+"-calls-"+today()+".csv",data});return}}catch(e){console.warn(e)}
   try{await navigator.clipboard.writeText(data);toast("انسخ الجدول، الصقيه بالشيت")}catch(e){toast("ما كدرت أصدّر الملف")}};
