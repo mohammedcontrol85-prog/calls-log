@@ -58,6 +58,7 @@ h1{font-size:clamp(26px,4vw,36px);line-height:1.1;margin:0;font-weight:800;text-
 .more{margin:12px auto 0;display:block}
 .empty{padding:28px;text-align:center;color:var(--mute);border:1.5px dashed var(--line);border-radius:12px}
 .note{font-size:13px;color:var(--mute)}
+.fbk{background:var(--soft);border:1px solid var(--line);border-inline-start:4px solid var(--y);border-radius:12px;padding:12px 14px;margin:0 0 14px;font-size:14px;line-height:1.75}.fbk summary{cursor:pointer}.fbk p{margin:8px 0 4px}.fbk ul{margin:0;padding-inline-start:20px}.fbn{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0}.fbm{color:light-dark(#a33a1c,#f0a58c);font-weight:600}.fbx{color:var(--mute)}.fbk h4{margin:14px 0 4px;font-size:15px}.fbh{margin:18px 0 8px;font-size:16px}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;z-index:10}
 .ov.show{display:block}
 .pane{position:fixed;inset-block:0;inset-inline-end:0;width:min(560px,100%);background:var(--bg);z-index:11;overflow-y:auto;transform:translateX(-105%);transition:transform .2s;box-shadow:0 0 40px rgba(0,0,0,.25)}
@@ -315,8 +316,8 @@ table.rt{font-size:15px}table.rt td.nt,table.rt thead th{font-size:14px}
 <div class="modal" id="blModal" hidden role="dialog" aria-modal="true" aria-labelledby="blMT"><div class="mbox" style="width:min(480px,100%)"><div class="mhead" style="background:#1b1b1f;color:#fff"><h2 id="blMT">🚫 إضافة للـ Black list</h2><button class="x" id="blMX" aria-label="إغلاق" style="color:#fff">×</button></div><div class="mbody"><p id="blMS" style="margin:0 0 10px;font-weight:700"></p><label class="f">شنو سبب هذا القرار؟<textarea id="blR" rows="4" placeholder="مثلاً: رفضوا بطريقة سيئة، طلبوا ما نتصل بيهم مرة ثانية، مو جدّيين…"></textarea></label><p class="note" id="blE" style="color:#c0392b" hidden>اكتبي السبب حتى نحفظ القرار.</p><div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="blOk" style="background:#1b1b1f">تأكيد الإضافة للـ Black list</button><button class="btn ghost" id="blNo">إلغاء</button></div></div></div></div>
 <div class="modal" id="waModal" hidden role="dialog" aria-modal="true" aria-labelledby="waMT"><div class="mbox" style="width:min(620px,100%)"><div class="mhead" style="background:#25d366;color:#fff"><h2 id="waMT">💬 نص رسائل الواتساب</h2><button class="x" id="waMX" aria-label="إغلاق" style="color:#fff">×</button></div><div class="mbody" id="waMB"></div></div></div>
 <div class="modal" id="apModal" hidden role="dialog" aria-modal="true" aria-labelledby="apMT"><div class="mbox"><div class="mhead"><h2 id="apMT">🔔 تذكير بالمواعيد</h2><button class="x" id="apMX" aria-label="إغلاق">×</button></div><div class="mbody" id="apMB"></div></div></div>
-<script src="config.js?v=11"></script>
-<script src="bridge.js?v=11"></script>
+<script src="config.js?v=12"></script>
+<script src="bridge.js?v=12"></script>
 <script>
 {
 const STS=[["new","ما اتصلنا بعد"],["noanswer","لا رد"],["followup","متابعة"],["interested","مهتمة"],["visit","موعد زيارة"],["agreed","وافقت"],["refused","رفضت"],["wa","واتساب مرسل"],["badnum","الرقم غير صحيح"]];
@@ -778,6 +779,69 @@ function myQueue(){const per=goals.per||{},ids=Object.keys(per).sort();if(!emp||
   return{left,list:mine.sort((a,b)=>hash(a.id)<hash(b.id)?-1:1).slice(0,left)}}
 function goalCard(){const r=teamStats().get(me)||{td:0},g=goalOf(me),pc=Math.min(100,Math.round(r.td*100/g)),ok=r.td>=g;
   return`<div class="goal${ok?" ok":""}"><b>🎯 هدف اليوم: ${r.td} من ${g} اتصال</b><span class="prog"><i style="width:${pc}%${ok?";background:#3f9a47":""}"></i></span><small>${ok?"✅ حققتي هدف اليوم!":"باقي "+(g-r.td)+" اتصال"}</small></div>`}
+/* فيد باك الملاحظات: الموقع يفحص كل مكالمة صار بيها رد ويشوف شنو ناقص بيها. قواعد ثابتة، بدون ذكاء اصطناعي وبدون كلفة. */
+const FBQ={who:["ويا منو صار الحجي","اسم الشخص وصفته بخانة «حجيت ويا منو؟»"],
+  what:["شنو كال الشخص","جملة أو جملتين عن الحجي: شنو كال، شنو سأل، وشنو طلب"],
+  why:["سبب الرفض","ليش رفضوا: السعر، الوقت، ما يحتاجون، لو القرار مو بيدهم. إذا ما كالوا، ينسألون قبل ما تنسد المكالمة"],
+  next:["الخطوة الجاية وشوكت","منو يسوي شنو وبأي يوم، ويتحدد «موعد المتابعة الجاية» حتى تطلع المدرسة بمهام ذاك اليوم"]};
+const FBX={biz:{refused:"حجيت ويا أستاذ علي، مدير الموارد البشرية. رفض لأن ميزانية هاي السنة خلصت. وضحتله إن المؤسسة ما تدفع شي وبس تنشر العرض، وطلب أرجعله الأحد.",
+  agreed:"حجيت ويا ست زينب، مسؤولة العلاقات. وافقت تنشر العرض بكروب الموظفين. تريد التصميم واتساب، وأتأكد منها يوم الأحد إذا انتشر.",
+  visit:"حجيت ويا أستاذ حسين، المدير الإداري. مهتم ويريد يشوف نماذج من شغل الأطفال. الزيارة الثلاثاء الساعة 11 بمقر الشركة.",
+  sent:"حجيت ويا ست ميسون، مسؤولة الموارد البشرية. سألت عن الأعمار والمسابقة، ودزيت العرض واتساب. تعرضه على المدير، وأتصل الأربعاء 11 الصبح."},
+ sch:{refused:"حجيت ويا أستاذ علي، المدير. رفض لأن دوام المعلمين مزدحم بهذا الفصل. اتفقنا أرجع أتصل بيه ببداية العطلة، يوم 1/2.",
+  agreed:"حجيت ويا ست زينب، مالكة المدرسة. وافقت على البرنامج. رشحت معلمين اثنين للتدريب، ونلتقي الأحد الساعة 10 حتى نثبت الاتفاق.",
+  visit:"حجيت ويا أستاذ حسين، المدير. مهتم بالمسابقات ويريد يعرف عن تدريب المعلمين. الزيارة الثلاثاء الساعة 11، والمستثمر راح يحضر.",
+  sent:"حجيت ويا ست ميسون، المعاونة. طلبت البروبوزل ودزيته واتساب. تعرضه على المدير، وأخذت رقمه، وأتصل الأربعاء 11 الصبح."}};
+/* نصيحة البيع حسب نتيجة المكالمة والكلام المكتوب بالملاحظة: [وصف الحالة، شنو نسوي]. b = شركة، مو مدرسة */
+function saleTip(c,b){const o=c.outcome,n=String(c.notes||"").replace(/[أإآ]/g,"ا"),is=r=>r.test(n);
+  const money=/فلوس|غالي|سعر|ميزاني|كلف/,busy=/مشغول|مزدحم|الوقت|امتحان/,boss=/ادار|مدير|مستثمر|مالك|القرار|ترفع|يوافق|توافق/,back=/(ترجع|يرجع|يرجعون|هي|هم|راح)\s+(تتصل|يتصل|تخابر|يخابر)/,later=/سنة جاي|السنة الجاي|بعد فترة|بعدين|غير وقت/;
+  if(o==="refused"){
+    if(is(money))return["الرفض بسبب الفلوس",b?"توضيح إن المؤسسة ما تدفع شي، بس تنشر العرض لموظفيها والاشتراك على الأهل. السؤال: «نكدر ندزه بس بكروب الموظفين؟»":"الحجي أول شي عن فايدة المدرسة، مو عن السعر. السؤال: «شنو أهم إلكم، تدريب المعلمين لو المسابقات؟» وإذا بقى السعر هو المشكلة، ينعرض على الإدارة"];
+    if(is(busy)||is(later))return["الرفض بسبب الوقت","هذا تأجيل، مو رفض. السؤال: «شوكت أنسب إلكم؟» ويتسجل موعد متابعة بنفس المكالمة"];
+    if(is(boss))return["القرار مو بيد الشخص","السؤال: «منو ياخذ القرار؟ أكدر أشرحله بـ5 دقايق؟» وينكتب اسمه ورقمه"];
+    return[FBWHY.test(String(c.notes||""))?"ما مهتمين":"رفض بدون سبب واضح",b?"سؤال واحد بهدوء: «أكو موظفين عدهم أطفال بين 8 و15 سنة؟ نكدر ندزلهم العرض؟» وإذا بعدهم رافضين، نشكرهم ونعوفها":"سؤال واحد بهدوء: «شنو أكثر شي خلاكم ترفضون: السعر، الوقت، لو البرنامج نفسه؟» الجواب يبين إذا أكو فرصة ثانية"]}
+  if(o==="agreed")return["موافقة لازم تكمل",b?"يتحدد يوم ينتشر بيه العرض ومنو ينشره. وبعد النشر بيومين، اتصال: «كم موظف سأل عن التسجيل؟»":"يتثبت موعد الاتفاق والبداية بنفس الأسبوع، قبل ما يبرد الموضوع"];
+  if(o==="visit")return["زيارة جاية","قبلها بيوم تتأكد، وينطلب صاحب القرار يحضر. وتنتهي بطلب واضح: «"+(b?"شوكت نكدر ننشر العرض؟":"نبدي وياكم؟ شوكت يناسبكم نثبت الاتفاق؟")+"»"];
+  if(is(back))return["دننتظرهم هم يتصلون","أغلب الناس تنسى. إحنا نبادر: اتصال خلال يومين أو ثلاثة، ويتحدد اليوم وياهم قبل ما تنسد المكالمة"];
+  if(is(later))return["أجلوا الموضوع","يتسجل موعد متابعة بتاريخ محدد حتى ما تضيع، وقبلها رسالة قصيرة تذكرهم"];
+  if(is(boss))return["صاحب القرار بعده ما حجينا وياه","ينطلب اسمه ورقمه أو موعد وياه: «أكدر أشرحله بـ5 دقايق؟ الأحد أنسب لو الاثنين؟»"];
+  if(o==="sent"||is(/دزي|ادز|بربوزل|بروبوزل|العرض/))return["العرض وصلهم وبعد ما ردوا","العرض وحده ما يبيع. اتصال خلال يومين: «شفتوا العرض؟ شنو أكثر شي يفيدكم بيه؟» وبعدها ينطلب موعد أو موافقة"];
+  if(o==="interested")return["مهتمين","المهتم يبرد بسرعة. ينحجز موعد خلال 3 أيام بخيارين: «الأحد أنسب إلكم لو الاثنين؟»"];
+  return["متابعة مفتوحة","المكالمة تنتهي بطلب واحد واضح: موعد، موافقة، أو رقم صاحب القرار"]}
+const FBWHO=/(حجيت|حچيت|حكيت|تكلمت|ردت? علي|جاوبت?ني|ويا|وي[هة]|مع)\s+\S+|(^|\s)(ست|السيد|السيدة|استاذ|أستاذ|الاستاذ|الأستاذ|استاذة|دكتور|مهندس)\s+\S+/;
+const FBWHY=/(لأن|لان|لإن|بسبب|السبب|غالي|السعر|ميزاني|ما يحتاج|ما نحتاج|ما عد|ماعد|ما عند|عدهم|مشغول|مو مهتم|ما مهتم|ما يريد|القرار|ممنوع|ما يسمح|الوقت|صغار|ما يناسب|متعاقد)/;
+const FBNEXT=/(السبت|الأحد|الاحد|الاثنين|الثلاثاء|الاربعاء|الأربعاء|الخميس|الجمعة|باجر|باچر|بكرة|غدا|بعد\s+\S+|الاسبوع|الأسبوع|الشهر|شهر\s*\d|الساعة|موعد|نرجع|ارجع|أرجع|\d{1,2}\s*[\/\-]\s*\d{1,2})/;
+function noteFb(c){const o=c.outcome;if(o==="noanswer"||o==="badnum"||o==="wa"||c.ch==="wa")return null;
+  const n=String(c.notes||"").trim(),w=n.split(/\s+/).filter(x=>/[\p{L}\d]/u.test(x)).length,need=["who","what"],miss=[];
+  if(!(c.who||FBWHO.test(n)))miss.push("who");if(w<5)miss.push("what");
+  if(o==="refused"){need.push("why");if(!FBWHY.test(n))miss.push("why")}
+  else{need.push("next");if(!(c.next||FBNEXT.test(n)||(c.s&&(c.s.appts||[]).some(a=>a.date>=c.at.slice(0,10)))))miss.push("next")}
+  return{c,miss,score:(need.length-miss.length)/need.length}}
+const fbO={};
+const fbDot=x=>/[.؟!»]$/.test(x)?x:x+".";
+function fbCard(L,key,title,b){const t=today(),w=x=>b?bw(x):x,nm=s=>`<button class="lnk2" data-fbo="${b?"b":"s"}:${esc(s.id)}">${esc(s.name)}</button>`;
+  const calls=L.slice().sort((x,y)=>String(y.at).localeCompare(String(x.at))),F=calls.map(noteFb).filter(Boolean).slice(0,20);
+  const open=key in fbO?fbO[key]:key==="me",tag=c=>`<span class="tag s-${esc(c.outcome)}">${esc((b?STB:STS).find(x=>x[0]===c.outcome)?.[1]||c.outcome)}</span>`;
+  const box=(sum,body)=>`<details class="fbk" data-fb="${esc(key)}"${open?" open":""}><summary>${sum}</summary>${body}</details>`;
+  // فرص: آخر مكالمة بيها من هذا الشخص، وماكو موعد جاي
+  const last=new Map();calls.forEach(c=>{if(!last.has(c.s.id))last.set(c.s.id,c)});
+  const idle=[...last.values()].filter(c=>{const s=c.s,l=(s.calls||[]).filter(x=>x.outcome!=="fixnum").slice(-1)[0];return s.rating!=="black"&&l&&l.at===c.at&&(!s.next||s.next<t)&&!(s.appts||[]).some(a=>!a.done&&a.date>=t)});
+  const HOT=["interested","visit","sent","followup"],op=idle.filter(c=>HOT.includes(c.outcome)).sort((x,y)=>HOT.indexOf(x.outcome)-HOT.indexOf(y.outcome)||String(x.at).localeCompare(String(y.at))),na=idle.filter(c=>c.outcome==="noanswer").length;
+  if(!F.length&&!na)return box(`<b>${title}</b>${key==="me"?"":" <small>بعد ماكو مكالمة بيها رد</small>"}`,`<p>${w("الفيد باك يطلع هنا بعد أول مكالمة بيها رد: شلون نقرب المدرسة من البيع، وشنو ناقص بالملاحظة.")}</p><p class="fbx"><b>مثال على ملاحظة كاملة:</b> «${esc(FBX[b?"biz":"sch"].sent)}»</p>`);
+  const sc=F.length?Math.round(F.reduce((n,f)=>n+f.score,0)*10/F.length):0,cnt={};F.forEach(f=>f.miss.forEach(k=>cnt[k]=(cnt[k]||0)+1));
+  const top=Object.entries(cnt).sort((x,y)=>y[1]-x[1]),bad=F.filter(f=>f.miss.length),ref=F.filter(f=>f.c.outcome==="refused"||f.c.outcome==="agreed"||f.c.outcome==="visit").map(f=>f.c).filter((c,i,l)=>l.findIndex(x=>x.s.id===c.s.id)===i&&!op.includes(c)).slice(0,3);
+  const gm=new Map();op.forEach(c=>{const k=saleTip(c,b)[0];gm.set(k,[...(gm.get(k)||[]),c])});const G=[...gm].slice(0,4);
+  const tip=(c,why)=>{const[a,d]=saleTip(c,b);return`<div class="fbn">${nm(c.s)} ${tag(c)} <small>${why}</small><div><b>${a}</b></div><div>👉 ${fbDot(d)}</div></div>`};
+  const ex=FBX[b?"biz":"sch"],bo=bad[0]&&bad[0].c.outcome;
+  return box(`<b>${title}</b> <small>${[op.length?`🔥 ${op.length} ${op.length>1&&op.length<11?"فرص تحتاج":"فرصة تحتاج"} متابعة`:"",F.length?`📝 الملاحظات ${sc} من 10`:""].filter(Boolean).join(" · ")}</small>`,
+   (op.length?`<h4>🔥 فرص بيع بدون موعد جاي (${op.length})</h4>${G.map(([a,l])=>`<div class="fbn"><b>${a}</b><div>${l.slice(0,4).map(c=>nm(c.s)+` <small>${c.s.next?"فات موعدها "+esc(fmtD(c.s.next)):"آخر اتصال "+esc(fmtD(c.at))}</small>`).join("<br>")}${l.length>4?`<br><small>و${l.length-4} غيرها</small>`:""}</div><div>👉 ${fbDot(saleTip(l[0],b)[1])}</div></div>`).join("")}`:F.length?`<p>✅ ${w("كل المدارس المهتمة إلها موعد جاي.")}</p>`:"")+
+   (na?`<p>📵 <b>${na}</b> ${w("ما ردوا وما إلهم موعد جاي. ينعاد الاتصال بيوم ثاني ووقت ثاني، مرتين على الأقل قبل ما نعوفهم.")}</p>`:"")+
+   (ref.length?`<h4>💡 شلون نحوّلها لبيع</h4>${ref.map(c=>tip(c,esc(fmtD(c.at)))).join("")}`:"")+
+   (F.length?`<h4>📝 الملاحظات: ${sc} من 10 <small>(${F.length===1?"آخر مكالمة بيها رد":"آخر "+F.length+" مكالمات بيها رد"})</small></h4>`+(top.length?`<ul>${top.slice(0,2).map(([k,n])=>`<li><b>${FBQ[k][0]}</b> ناقص بـ${n} من ${F.length}. ${fbDot(w(FBQ[k][1]))}</li>`).join("")}</ul>${bad.filter((f,i)=>bad.findIndex(x=>x.c.s.id===f.c.s.id)===i).slice(0,2).map(f=>`<div class="fbn">${nm(f.c.s)} ${tag(f.c)}<div>${f.c.notes?"«"+esc(f.c.notes.length>140?f.c.notes.slice(0,140)+"…":f.c.notes)+"»":"<i>بدون ملاحظة</i>"}</div><div class="fbm">ناقص: ${f.miss.map(k=>FBQ[k][0]).join("، ")}</div></div>`).join("")}<p class="fbx"><b>مثال على ملاحظة كاملة:</b> «${esc(ex[bo]||ex.sent)}»</p>`:"<p>✅ الملاحظات كاملة وبيها كل المطلوب.</p>"):""))}
+const callsOf=(M,ok)=>[...M.values()].filter(s=>!s.deleted).flatMap(s=>realCalls(s).filter(c=>c.ch!=="wa"&&ok(c.by||"")).map(c=>({...c,s})));
+function myFb(){const own=fbCard(callsOf(schools,k=>emp?k===me:!k.startsWith("n:")),"me",emp?"💡 فيد باك على اتصالات "+esc(byName(me)):"💡 فيد باك على اتصالات الإدارة",isB());if(emp)return own;
+  const B=callsOf(BIZ,k=>k.startsWith("n:")),ids=[...new Set([...staff,...B.map(c=>c.by)])];
+  return own+(ids.length?`<h3 class="fbh">فيد باك كل موظف (سجل الشركات)</h3>${ids.map(k=>fbCard(B.filter(c=>c.by===k),k,"👤 "+esc(byName(k)),true)).join("")}`:"")}
 function renderTasks(){const t=today(),A=all(),now=new Date(),hm=pad(now.getHours())+":"+pad(now.getMinutes());
   const ap=appts().filter(a=>!a.done&&a.date<=t&&(!sheet||A.some(s=>s.id===a.sid))).sort((x,y)=>(x.date+x.time).localeCompare(y.date+y.time));
   const apIds=new Set(ap.map(a=>a.sid));
@@ -787,7 +851,7 @@ function renderTasks(){const t=today(),A=all(),now=new Date(),hm=pad(now.getHour
     return`<span class="apb${lt?" now":""}">⏰ ${s.next<t?"كان المفروض "+esc(fmtD(s.next)):"اليوم"}${s.nextTime?" الساعة "+esc(s.nextTime):""}</span>`+(s.status==="wa"&&waNext(s)?`<span class="apb wabadge">💬 الجاية: ${esc(waLbl(waNext(s)))}</span>`:"")+(c.notes?`<span title="${esc(c.notes)}">آخر ملاحظة: ${esc(c.notes.length>70?c.notes.slice(0,70)+"…":c.notes)}</span>`:"")};
   const doneToday=A.reduce((k,s)=>k+(s.calls||[]).filter(c=>!c.src&&!c.ch&&(!emp||c.by===me)&&c.at&&c.at.startsWith(t)).length,0),waToday=A.reduce((k,s)=>k+(s.calls||[]).filter(c=>c.ch==="wa"&&c.at&&c.at.startsWith(t)).length,0);
   const Q=myQueue(),n=ap.length+fu.length+(Q?Q.list.length:0);
-  $("vTasks").innerHTML=W`<h2 class="vh">مهام اليوم ${fmtD(t)}</h2>${goalCard()}<p class="note" style="margin:0 0 12px">${emp?"شركات اليوم الجديدة، و":""}المدارس اللي اتصلتي بيها وحددتي وقت ترجعين تتواصلين وياها، والمواعيد اللي حجزتيها. سويتي ${doneToday} اتصال${waToday?" و"+waToday+" رسالة واتساب":""} اليوم. لمن تتصلين وتسجلين النتيجة تطلع المدرسة من هنا، وإذا حددتي متابعة جديدة ترجع تطلع بيومها.</p>`+
+  $("vTasks").innerHTML=W`<h2 class="vh">مهام اليوم ${fmtD(t)}</h2>${goalCard()}${myFb()}<p class="note" style="margin:0 0 12px">${emp?"شركات اليوم الجديدة، و":""}المدارس اللي اتصلتي بيها وحددتي وقت ترجعين تتواصلين وياها، والمواعيد اللي حجزتيها. سويتي ${doneToday} اتصال${waToday?" و"+waToday+" رسالة واتساب":""} اليوم. لمن تتصلين وتسجلين النتيجة تطلع المدرسة من هنا، وإذا حددتي متابعة جديدة ترجع تطلع بيومها.</p>`+
    (ap.length?`<section class="tsec"><h3>📅 مواعيد اليوم <span class="tag s-visit">${ap.length}</span></h3>${ap.map(apRow).join("")}</section>`:"")+
    (tod.length?`<section class="tsec"><h3>📞 ارجعي اتصلي بيهم اليوم <span class="tag s-callback">${tod.length}</span></h3><div class="list">${tod.map(s=>card(s,ex(s))).join("")}</div></section>`:"")+
    (late.length?`<section class="tsec"><h3>⚠️ متابعات فاتت وما انسوت <span class="tag s-refused">${late.length}</span></h3><div class="list">${late.map(s=>card(s,ex(s))).join("")}</div></section>`:"")+
@@ -795,6 +859,7 @@ function renderTasks(){const t=today(),A=all(),now=new Date(),hm=pad(now.getHour
    (Q&&Q.list.length<Q.left?`<p class="note">ماكو شركات جديدة كافية بهذا الحساب. الإدارة لازم تضيف شركات.</p>`:"")+
    (emp&&!Q?`<p class="note">الإدارة بعد ما حددت عدد شركات اليوم لهذا الحساب.</p>`:"")+
    (n||emp?"":W`<div class="empty">ماكو متابعات لليوم ✓<br>حتى تطلع مدرسة هنا: افتحيها، سجّلي الاتصال، واختاري «موعد المتابعة الجاية».<br><button class="btn y" style="margin-top:10px" data-go="list">روحي لتبويب المدارس حتى تتصلين بمدارس جديدة</button></div>`);
+  $("vTasks").querySelectorAll("details.fbk").forEach(d=>d.ontoggle=()=>{fbO[d.dataset.fb]=d.open});
   $("vTasks").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>setView(b.dataset.go));
   $("tkN").textContent=n||""}
 function renderNew(){const t=today(),A=all().filter(isNewReg).sort((x,y)=>String(regAt(y)).localeCompare(String(regAt(x)))||String(x.name).localeCompare(String(y.name),"ar"));
@@ -854,7 +919,7 @@ $("syncBtn").onclick=()=>syncForm(true);
 $("tabs").onclick=e=>{const b=e.target.closest("[data-v]");if(b)setView(b.dataset.v)};
 function openPane(id,isNew){openId=isNew?null:id;$("ov").classList.add("show");$("pane").classList.add("show");renderPane(isNew);$("pane").scrollTop=0;$("closeP").focus()}
 function closePane(){openId=null;$("ov").classList.remove("show");$("pane").classList.remove("show")}
-document.addEventListener("click",e=>{const sh=e.target.closest("[data-sheet]");if(sh){const v=sh.dataset.sheet;if(isB()||v==="biz"){if(v!==sheet)switchSheet(v);return}sheet=v;try{localStorage.setItem("sheet",sheet)}catch(x){}shown=100;$("fGov").value="";render();return}
+document.addEventListener("click",e=>{const fb=e.target.closest("[data-fbo]");if(fb){const v=fb.dataset.fbo,b=v[0]==="b";if(b!==isB())switchSheet(b?"biz":"");openPane(v.slice(2));return}const sh=e.target.closest("[data-sheet]");if(sh){const v=sh.dataset.sheet;if(isB()||v==="biz"){if(v!==sheet)switchSheet(v);return}sheet=v;try{localStorage.setItem("sheet",sheet)}catch(x){}shown=100;$("fGov").value="";render();return}
   if(e.target.closest("[data-sync]")){syncForm(true);return}
   if(e.target.closest("[data-showap]")){showApModal();return}
   const ae=e.target.closest("[data-apedit]");if(ae){$("apModal").hidden=true;const[sid,aid]=ae.dataset.apedit.split("|");editAp(sid,aid);return}
