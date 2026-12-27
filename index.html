@@ -315,8 +315,8 @@ table.rt{font-size:15px}table.rt td.nt,table.rt thead th{font-size:14px}
 <div class="modal" id="blModal" hidden role="dialog" aria-modal="true" aria-labelledby="blMT"><div class="mbox" style="width:min(480px,100%)"><div class="mhead" style="background:#1b1b1f;color:#fff"><h2 id="blMT">🚫 إضافة للـ Black list</h2><button class="x" id="blMX" aria-label="إغلاق" style="color:#fff">×</button></div><div class="mbody"><p id="blMS" style="margin:0 0 10px;font-weight:700"></p><label class="f">شنو سبب هذا القرار؟<textarea id="blR" rows="4" placeholder="مثلاً: رفضوا بطريقة سيئة، طلبوا ما نتصل بيهم مرة ثانية، مو جدّيين…"></textarea></label><p class="note" id="blE" style="color:#c0392b" hidden>اكتبي السبب حتى نحفظ القرار.</p><div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="blOk" style="background:#1b1b1f">تأكيد الإضافة للـ Black list</button><button class="btn ghost" id="blNo">إلغاء</button></div></div></div></div>
 <div class="modal" id="waModal" hidden role="dialog" aria-modal="true" aria-labelledby="waMT"><div class="mbox" style="width:min(620px,100%)"><div class="mhead" style="background:#25d366;color:#fff"><h2 id="waMT">💬 نص رسائل الواتساب</h2><button class="x" id="waMX" aria-label="إغلاق" style="color:#fff">×</button></div><div class="mbody" id="waMB"></div></div></div>
 <div class="modal" id="apModal" hidden role="dialog" aria-modal="true" aria-labelledby="apMT"><div class="mbox"><div class="mhead"><h2 id="apMT">🔔 تذكير بالمواعيد</h2><button class="x" id="apMX" aria-label="إغلاق">×</button></div><div class="mbody" id="apMB"></div></div></div>
-<script src="config.js?v=9"></script>
-<script src="bridge.js?v=9"></script>
+<script src="config.js?v=10"></script>
+<script src="bridge.js?v=10"></script>
 <script>
 {
 const STS=[["new","ما اتصلنا بعد"],["noanswer","لا رد"],["followup","متابعة"],["interested","مهتمة"],["visit","موعد زيارة"],["agreed","وافقت"],["refused","رفضت"],["wa","واتساب مرسل"],["badnum","الرقم غير صحيح"]];
@@ -701,7 +701,7 @@ function renderReport(){const R=reportData(),S=R.S,n=S.length,c=S.filter(contact
   $("vReport").querySelectorAll("[data-who]").forEach(b=>b.onclick=()=>{rwho=b.dataset.who;renderReport()});
   $("vReport").querySelectorAll("[data-day]").forEach(b=>b.onclick=()=>{rday=b.dataset.day;renderReport()});
   if($("rDay"))$("rDay").onchange=e=>{if(e.target.value){rday=e.target.value;renderReport()}};
-  if($("gSave"))$("gSave").onclick=async()=>{const n=v=>Math.max(1,parseInt(v,10)||GDEF.daily),old=goals,per={...goals.per};$("vReport").querySelectorAll("[data-goal]").forEach(i=>{per[i.dataset.goal]=n(i.value)});
+  if($("gSave"))$("gSave").onclick=async()=>{const n=v=>Math.max(1,parseInt(v,10)||GDEF.daily),old=goals,per={};$("vReport").querySelectorAll("[data-goal]").forEach(i=>{per[i.dataset.goal]=n(i.value)});
     goals={daily:n($("gD").value),per};try{await db.doc("meta/goals").set(goals);toast("انحفظ عدد الاتصالات لكل موظف ✓")}catch(e){goals=old;toast("ما انحفظ، جربي مرة ثانية")}render()};
   $("rG").onchange=e=>{rg=e.target.value;renderReport()};
   $("rCopy").onclick=async()=>{try{await navigator.clipboard.writeText(summary());toast("انسخ الملخص، الصقيه بالواتساب أو الإيميل")}catch(e){toast("ما كدرت أنسخ")}};
@@ -769,6 +769,13 @@ setInterval(()=>{if(loaded&&db)loadGoals()},30000); // حتى يوصل المو�
 function realCalls(s){return(s.calls||[]).filter(c=>!c.src&&c.outcome!=="fixnum"&&c.at)}
 function teamStats(){const t=today(),w=weekStart(),M=new Map();raw().forEach(s=>realCalls(s).forEach(c=>{const k=c.by||"",d=c.at.slice(0,10);const r=M.get(k)||{td:0,wk:0,all:0,hot:0,vis:0,ok:0};r.all++;if(d>=w)r.wk++;if(d===t)r.td++;if(c.outcome==="interested")r.hot++;if(c.outcome==="visit")r.vis++;if(c.outcome==="agreed")r.ok++;M.set(k,r)}));return M}
 async function needNames(ids){const n=ids.filter(i=>i&&!pAsked.has(i));if(!n.length||!userNS)return;n.forEach(i=>pAsked.add(i));try{const ps=await userNS.profiles(n);n.forEach(i=>{pnames[i]=(ps&&ps[i]&&ps[i].name)||""});if(rtab==="team")renderReport()}catch(e){console.warn(e)}}
+/* شركات اليوم لكل موظف: كل شركة ما متصلين بيها تنحسب لموظف واحد بس (حسب رقم ثابت من id)، والحصص على قدر العدد المحدد لكل واحد.
+   فما تطلع نفس الشركة عند اثنين، وما نحتاج نحفظ توزيع بالشيت. */
+function myQueue(){const per=goals.per||{},ids=Object.keys(per).sort();if(!emp||!per[me])return null;
+  const sum=ids.reduce((n,k)=>n+(+per[k]||0),0);let from=0;for(const k of ids){if(k===me)break;from+=+per[k]||0}
+  const slot=s=>parseInt(hash("q"+s.id),36)%sum,mine=raw().filter(s=>!contacted(s)&&(s.status||"new")==="new"&&s.rating!=="black"&&phones(s).length&&!s.next).filter(s=>{const x=slot(s);return x>=from&&x<from+(+per[me])});
+  const left=Math.max(0,goalOf(me)-((teamStats().get(me)||{}).td||0));
+  return{left,list:mine.sort((a,b)=>hash(a.id)<hash(b.id)?-1:1).slice(0,left)}}
 function goalCard(){const r=teamStats().get(me)||{td:0},g=goalOf(me),pc=Math.min(100,Math.round(r.td*100/g)),ok=r.td>=g;
   return`<div class="goal${ok?" ok":""}"><b>🎯 هدف اليوم: ${r.td} من ${g} اتصال</b><span class="prog"><i style="width:${pc}%${ok?";background:#3f9a47":""}"></i></span><small>${ok?"✅ حققتي هدف اليوم!":"باقي "+(g-r.td)+" اتصال"}</small></div>`}
 function renderTasks(){const t=today(),A=all(),now=new Date(),hm=pad(now.getHours())+":"+pad(now.getMinutes());
@@ -779,12 +786,15 @@ function renderTasks(){const t=today(),A=all(),now=new Date(),hm=pad(now.getHour
   const ex=s=>{const c=(s.calls||[]).filter(x=>!x.src).slice(-1)[0]||{};const lt=s.next<t||(s.nextTime&&s.nextTime<hm);
     return`<span class="apb${lt?" now":""}">⏰ ${s.next<t?"كان المفروض "+esc(fmtD(s.next)):"اليوم"}${s.nextTime?" الساعة "+esc(s.nextTime):""}</span>`+(s.status==="wa"&&waNext(s)?`<span class="apb wabadge">💬 الجاية: ${esc(waLbl(waNext(s)))}</span>`:"")+(c.notes?`<span title="${esc(c.notes)}">آخر ملاحظة: ${esc(c.notes.length>70?c.notes.slice(0,70)+"…":c.notes)}</span>`:"")};
   const doneToday=A.reduce((k,s)=>k+(s.calls||[]).filter(c=>!c.src&&!c.ch&&(!emp||c.by===me)&&c.at&&c.at.startsWith(t)).length,0),waToday=A.reduce((k,s)=>k+(s.calls||[]).filter(c=>c.ch==="wa"&&c.at&&c.at.startsWith(t)).length,0);
-  const n=ap.length+fu.length;
-  $("vTasks").innerHTML=W`<h2 class="vh">مهام اليوم ${fmtD(t)}</h2>${goalCard()}<p class="note" style="margin:0 0 12px">المدارس اللي اتصلتي بيها وحددتي وقت ترجعين تتواصلين وياها، والمواعيد اللي حجزتيها. سويتي ${doneToday} اتصال${waToday?" و"+waToday+" رسالة واتساب":""} اليوم. لمن تتصلين وتسجلين النتيجة تطلع المدرسة من هنا، وإذا حددتي متابعة جديدة ترجع تطلع بيومها.</p>`+
+  const Q=myQueue(),n=ap.length+fu.length+(Q?Q.list.length:0);
+  $("vTasks").innerHTML=W`<h2 class="vh">مهام اليوم ${fmtD(t)}</h2>${goalCard()}<p class="note" style="margin:0 0 12px">${emp?"شركات اليوم الجديدة، و":""}المدارس اللي اتصلتي بيها وحددتي وقت ترجعين تتواصلين وياها، والمواعيد اللي حجزتيها. سويتي ${doneToday} اتصال${waToday?" و"+waToday+" رسالة واتساب":""} اليوم. لمن تتصلين وتسجلين النتيجة تطلع المدرسة من هنا، وإذا حددتي متابعة جديدة ترجع تطلع بيومها.</p>`+
    (ap.length?`<section class="tsec"><h3>📅 مواعيد اليوم <span class="tag s-visit">${ap.length}</span></h3>${ap.map(apRow).join("")}</section>`:"")+
    (tod.length?`<section class="tsec"><h3>📞 ارجعي اتصلي بيهم اليوم <span class="tag s-callback">${tod.length}</span></h3><div class="list">${tod.map(s=>card(s,ex(s))).join("")}</div></section>`:"")+
    (late.length?`<section class="tsec"><h3>⚠️ متابعات فاتت وما انسوت <span class="tag s-refused">${late.length}</span></h3><div class="list">${late.map(s=>card(s,ex(s))).join("")}</div></section>`:"")+
-   (n?"":W`<div class="empty">ماكو متابعات لليوم ✓<br>حتى تطلع مدرسة هنا: افتحيها، سجّلي الاتصال، واختاري «موعد المتابعة الجاية».<br><button class="btn y" style="margin-top:10px" data-go="list">روحي لتبويب المدارس حتى تتصلين بمدارس جديدة</button></div>`);
+   (Q&&Q.list.length?`<section class="tsec"><h3>🏢 شركات اليوم <span class="tag s-details">${Q.list.length}</span></h3><p class="note" style="margin:0 0 8px">هاي الشركات بحسابك بس، ما تطلع عند باقي الموظفين. من تسجلين نتيجة الاتصال تروح الشركة من هنا.</p><div class="list">${Q.list.map(s=>card(s)).join("")}</div></section>`:"")+
+   (Q&&Q.list.length<Q.left?`<p class="note">ماكو شركات جديدة كافية بهذا الحساب. الإدارة لازم تضيف شركات.</p>`:"")+
+   (emp&&!Q?`<p class="note">الإدارة بعد ما حددت عدد شركات اليوم لهذا الحساب.</p>`:"")+
+   (n||emp?"":W`<div class="empty">ماكو متابعات لليوم ✓<br>حتى تطلع مدرسة هنا: افتحيها، سجّلي الاتصال، واختاري «موعد المتابعة الجاية».<br><button class="btn y" style="margin-top:10px" data-go="list">روحي لتبويب المدارس حتى تتصلين بمدارس جديدة</button></div>`);
   $("vTasks").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>setView(b.dataset.go));
   $("tkN").textContent=n||""}
 function renderNew(){const t=today(),A=all().filter(isNewReg).sort((x,y)=>String(regAt(y)).localeCompare(String(regAt(x)))||String(x.name).localeCompare(String(y.name),"ar"));
