@@ -317,8 +317,8 @@ table.rt{font-size:15px}table.rt td.nt,table.rt thead th{font-size:14px}
 <div class="modal" id="waModal" hidden role="dialog" aria-modal="true" aria-labelledby="waMT"><div class="mbox" style="width:min(620px,100%)"><div class="mhead" style="background:#25d366;color:#fff"><h2 id="waMT">💬 نص رسائل الواتساب</h2><button class="x" id="waMX" aria-label="إغلاق" style="color:#fff">×</button></div><div class="mbody" id="waMB"></div></div></div>
 <div class="modal" id="mnModal" hidden role="dialog" aria-modal="true" aria-labelledby="mnMT"><div class="mbox"><div class="mhead"><h2 id="mnMT">☀️ نصيحة اليوم</h2><button class="x" id="mnMX" aria-label="إغلاق">×</button></div><div class="mbody" id="mnMB"></div></div></div>
 <div class="modal" id="apModal" hidden role="dialog" aria-modal="true" aria-labelledby="apMT"><div class="mbox"><div class="mhead"><h2 id="apMT">🔔 تذكير بالمواعيد</h2><button class="x" id="apMX" aria-label="إغلاق">×</button></div><div class="mbody" id="apMB"></div></div></div>
-<script src="config.js?v=14"></script>
-<script src="bridge.js?v=14"></script>
+<script src="config.js?v=15"></script>
+<script src="bridge.js?v=15"></script>
 <script>
 {
 const STS=[["new","ما اتصلنا بعد"],["noanswer","لا رد"],["followup","متابعة"],["interested","مهتمة"],["visit","موعد زيارة"],["agreed","وافقت"],["refused","رفضت"],["wa","واتساب مرسل"],["badnum","الرقم غير صحيح"]];
@@ -335,23 +335,27 @@ const today=()=>dstr(new Date());
 const addDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return dstr(d)};
 const stamp=()=>{const d=new Date();return dstr(d)+" "+pad(d.getHours())+":"+pad(d.getMinutes())};
 const fmtD=s=>{if(!s)return"";const [y,m,d]=s.slice(0,10).split("-");return d+"/"+m+"/"+y};
-let db=null,SCH=new Map(),BIZ=new Map(),schools=SCH,loaded=false,filt="all",shown=100,openId=null,canWrite=true;
+let db=null,SCH=new Map(),BIZ=new Map(),CMP=new Map(),schools=SCH,loaded=false,filt="all",shown=100,openId=null,canWrite=true;
 const queues=new Map();
 function toast(t){const m=$("msg");m.textContent=t;m.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>m.classList.remove("show"),t.length>60?9000:2600)}
 function banner(t){const b=$("banner");b.textContent=t||"";b.classList.toggle("show",!!t)}
 function write(id,fn){const C=curCol(),p=(queues.get(id)||Promise.resolve()).then(()=>fn(C)).catch(e=>{console.error(e);if(e&&e.code==="invalid_argument"){canWrite=false;banner("ما عندك صلاحية تعديل على هذا السجل.")}else toast("ما انحفظ، حاولي مرة ثانية")});queues.set(id,p);return p}
-function phones(s){return String(s.phone||"").split(/[\/,،\n]| و /).map(x=>x.replace(/[^\d+]/g,"")).filter(x=>x.length>=7)}
+function phones(s){return String(s.phone||"").split(/[\/,،\n]| و /).map(x=>x.replace(/[^\d+]/g,"")).filter(x=>x.length>=(s.grp==="comp"?4:7))}
 function wa(p){let d=p.replace(/\D/g,"");if(d.startsWith("00"))d=d.slice(2);if(d.startsWith("0"))d=d.slice(1);if(!d.startsWith("964"))d="964"+d;return"https://wa.me/"+d}
 function due(s){return s.rating!=="black"&&s.next&&s.next<=today()&&s.status!=="refused"&&s.status!=="agreed"}
-let sheet="";try{sheet=localStorage.getItem("sheet")||"";if(sheet!=="form"&&sheet!=="biz")sheet=""}catch(e){}
+let sheet="";try{sheet=localStorage.getItem("sheet")||"";if(sheet!=="biz"&&sheet!=="comp")sheet=""}catch(e){}
 function raw(){return[...schools.values()]}
 /* ---------- شيت الشركات والمؤسسات: نفس السجل بس على بيانات ثانية ----------
    schools يأشّر على القائمة المفتوحة (SCH المدارس أو BIZ الشركات). معلومات الشركة الأصلية بتاب «businesses data base»
    وما تتعدل، وكل شي تسجليه (اتصالات، مواعيد، تعديل معلومات) ينحفظ فوكها بـ bizc. */
-const isB=()=>sheet==="biz";
+const isC=()=>sheet==="comp"; // شيت المجمعات السكنية: نفس شغل الشركات، والمجمع يتميز بـ grp="comp" وينحفظ بـ bizc
+const isB=()=>sheet==="biz"||isC();
+const KB=(b,c)=>isC()?c:b;
+const grpOf=k=>(goals.grp||{})[k]==="comp"?"comp":"biz"; // شغل الموظف: شركات أو مجمعات، والإدارة تحدده
 let emp=false,staff=[]; // emp: الداخل موظف (يشوف سجل الشركات بس)
 const byName=b=>!b?"":b.startsWith("n:")?b.slice(2):pnames[b]||"الإدارة";
-const bw=t=>t.replace(/مدرسة/g,"شركة").replace(/مدارس/g,"شركات");
+const cw=t=>[["مدرسة جديدة","مجمع جديد"],["مدرسة مميزة","مجمع مميز"],["مدارس جديدة","مجمعات جديدة"],["هذي المدرسة","هذا المجمع"],["انضافت المدرسة","انضاف المجمع"],["انحذفت المدرسة","انحذف المجمع"],["رجعت المدرسة","رجع المجمع"],["ترجع المدرسة","يرجع المجمع"],["تطلع المدرسة","يطلع المجمع"],["تطلع مدرسة","يطلع مجمع"],["المدارس المهتمة إلها","المجمعات المهتمة إلها"],["مدرسة","مجمع"],["مدارس","مجمعات"]].reduce((x,[a,b])=>x.split(a).join(b),t);
+const bw=(t,c=isC())=>c?cw(t):t.replace(/مدرسة/g,"شركة").replace(/مدارس/g,"شركات");
 // W يبدل كلمة مدرسة بشركة بنص الواجهة بس، وما يلمس البيانات اللي داخل ${}
 const W=(s,...v)=>Array.isArray(s)?s.reduce((o,x,i)=>o+(isB()?bw(x):x)+(i<v.length?v[i]:""),""):isB()?bw(s):s;
 const curCol=()=>isB()?bizCol:db.collection("schools");
@@ -364,18 +368,18 @@ const dash=v=>v==="—"?"":v||"";
 function buildBiz(){const m=new Map(),E={area:"",note:"",status:"new",calls:[],last:"",next:""};
   biz.forEach(b=>{const o=bizC.get(b.id);if(o&&o.deleted)return;m.set(b.id,{...E,name:b.name||b.person,desc:dash(b.desc),contact:dash(b.person),role:/^(applicant|none|—)$/i.test(b.role)?"":b.role,phone:dash(b.phone),email:dash(b.email),gov:dash(b.gov)?normGov(bgov(b.gov)):"",prog:dash(b.prog),pstat:dash(b.pstat),det:dash(b.det),source:"شيت «businesses data base»",...o,id:b.id,_b:1})});
   bizC.forEach((o,id)=>{if(!m.has(id)&&o.name&&!o.deleted)m.set(id,{...E,...o,id,_b:1})});
-  BIZ=m;if(isB())schools=BIZ}
+  CMP=new Map([...m].filter(([,s])=>s.grp==="comp"));BIZ=new Map([...m].filter(([,s])=>s.grp!=="comp"));if(isB())schools=isC()?CMP:BIZ}
 const SECTORS=["تجارة","صناعة","مصارف وتمويل","اتصالات وتكنولوجيا","صحة","تعليم وتدريب","نفط وطاقة","مقاولات وعقارات","مطاعم وسياحة","نقل","زراعة","تسويق وإعلام","استشارات وخدمات","دوائر حكومية","منظمات","أخرى"];
 const sectors=()=>[...new Set([...SECTORS,...all().map(s=>s.sector).filter(Boolean)])];
 const STATIC=[],QPH=$("q").placeholder;
-function applySheet(){const b=isB();schools=b?BIZ:SCH;ST=b?STB:STS;STL=Object.fromEntries(ST);
+function applySheet(){const b=isB();schools=b?(isC()?CMP:BIZ):SCH;ST=b?STB:STS;STL=Object.fromEntries(ST);
   if(!STATIC.length)document.querySelectorAll("#addBtn,#tabs,.filters,#dpMT").forEach(r=>{const w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT);while(w.nextNode())if(/مدرسة|مدارس/.test(w.currentNode.data))STATIC.push([w.currentNode,w.currentNode.data])});
-  APT.forEach(x=>{x[1]=APL[x[0]]=b&&x[0]==="training"?"ورشة لأبناء الموظفين":W(APLS[x[0]])});
+  APT.forEach(x=>{x[1]=APL[x[0]]=b&&x[0]==="training"?KB("ورشة لأبناء الموظفين","ورشة لأطفال المجمع"):W(APLS[x[0]])});
   STATIC.forEach(([n,t])=>{n.data=W(t)});
-  document.title=b?"سجل اتصالات الشركات والمؤسسات":"سجل اتصالات المدارس";document.querySelector("h1").textContent=document.title;
-  document.querySelector(".sub").textContent=b?"IoT KIDS · عروض لأبناء الموظفين":"IoT KIDS · عرض التعاون المشترك على المدارس";
+  document.title=b?KB("سجل اتصالات الشركات والمؤسسات","سجل اتصالات المجمعات السكنية"):"سجل اتصالات المدارس";document.querySelector("h1").textContent=document.title;
+  document.querySelector(".sub").textContent=b?KB("IoT KIDS · عروض لأبناء الموظفين","IoT KIDS · عروض لأطفال سكان المجمعات"):"IoT KIDS · عرض التعاون المشترك على المدارس";
   $("pane").setAttribute("aria-label",W("تفاصيل المدرسة"));
-  document.querySelector(".sync").hidden=b;$("fNom").closest("label").hidden=b;$("fSec").hidden=!b;$("lPills").hidden=b;$("govbar").hidden=b;["sort","fStatus","fCalled"].forEach(i=>$(i).hidden=b);["fPhone","fPrem"].forEach(i=>$(i).closest("label").hidden=b);$("q").placeholder=b?"ابحثي بالاسم أو الرقم أو الشخص":QPH;}
+  document.querySelector(".sync").hidden=b;$("fNom").closest("label").hidden=b;$("fSec").hidden=!b||isC();$("lPills").hidden=b;$("govbar").hidden=b;["sort","fStatus","fCalled"].forEach(i=>$(i).hidden=b);["fPhone","fPrem"].forEach(i=>$(i).closest("label").hidden=b);$("q").placeholder=b?"ابحثي بالاسم أو الرقم أو الشخص":QPH;}
 function switchSheet(v){if(openId||$("pane").classList.contains("show"))closePane();sheet=v;try{localStorage.setItem("sheet",v)}catch(x){}
   shown=100;filt="all";["fGov","fLab","fCalled","fKind","fSec","q"].forEach(i=>$(i).value="");["fPhone","fNom","fPrem"].forEach(i=>$(i).checked=false);rg="";rday="";applySheet();render()}
 function all(){return isB()?(emp?raw().filter(isMine):raw()):sheet?raw().filter(s=>srcOf(s).includes(sheet)):raw()}
@@ -414,7 +418,7 @@ function renderStats(){
   const items=[["all",W("كل المدارس"),a.length],["due","متابعات مستحقة",d],["today","اتصالات اليوم",calledToday],...ST.filter(([k])=>!(isB()&&(k==="followup"||k==="interested"))).map(([k,l])=>[k,l,c[k]||0])];
   $("stats").innerHTML=items.map(([k,l,n])=>`<button class="st${filt===k?" on":""}" data-f="${k}"><b>${n}</b><span>${l}</span></button>`).join("");
   const sc={};SCH.forEach(s=>srcOf(s).forEach(k=>sc[k]=(sc[k]||0)+1));
-  $("sheets").innerHTML=emp?`<b>سجل اتصالات: ${esc(byName(me))}</b>`:`<b>الشيت:</b><button class="sh${sheet?"":" on"}" data-sheet="">المدارس <small>${SCH.size}</small></button><button class="sh${sheet==="form"?" on":""}" data-sheet="form">رشّح مدرستك <small>${sc.form||0}</small></button><button class="sh${isB()?" on":""}" data-sheet="biz">الشركات والمؤسسات <small>${bizLoaded?BIZ.size:"…"}</small></button>`;
+  $("sheets").innerHTML=emp?`<b>سجل اتصالات: ${esc(byName(me))}</b>`:`<b>الشيت:</b><button class="sh${sheet?"":" on"}" data-sheet="">المدارس <small>${SCH.size}</small></button><button class="sh${sheet==="biz"?" on":""}" data-sheet="biz">الشركات والمؤسسات <small>${bizLoaded?BIZ.size:"…"}</small></button><button class="sh${isC()?" on":""}" data-sheet="comp">المجمعات السكنية <small>${bizLoaded?CMP.size:"…"}</small></button>`;
   const cnt=ks=>ks.split(",").reduce((n,k)=>n+(c[k]||0),0);
   const opts=[["all","الرد: كل الحالات"],["followup","متابعة ("+cnt("followup")+")"],["followup,interested","متابعة + مهتمة ("+cnt("followup,interested")+")"],["due","متابعات مستحقة ("+d+")"],["today","اتصالات اليوم"],...ST.map(([k,l])=>[k,l+" ("+(c[k]||0)+")"])];
   $("fStatus").innerHTML=opts.map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join("");$("fStatus").value=opts.some(o=>o[0]===filt)?filt:"all";
@@ -427,7 +431,7 @@ function renderStats(){
 function matches(s,q){if(!q)return true;const h=[s.name,s.sector,s.desc,s.email,s.prog,s.area,gov(s),s.formNote,s.stage,s.phone,s.contact,s.note,s.nomBy,...(s.calls||[]).map(c=>c.notes)].join(" ").toLowerCase();return q.split(/\s+/).every(w=>h.includes(w))}
 function renderList(){
   if(!loaded)return;
-  if(isB()&&(!bizLoaded||bizErr)){$("count").textContent=bizErr?"ما كدرت أحمّل الشركات. حدّثي الصفحة بعد شوية.":"جارٍ تحميل الشركات…";$("list").innerHTML="";$("moreBtn").hidden=true;return}
+  if(isB()&&(!bizLoaded||bizErr)){$("count").textContent=bizErr?W("ما كدرت أحمّل المدارس. حدّثي الصفحة بعد شوية."):W("جارٍ تحميل المدارس…");$("list").innerHTML="";$("moreBtn").hidden=true;return}
   const q=$("q").value.trim().toLowerCase(),t=today(),srt=$("sort").value;
   let a=all().filter(s=>matches(s,q));if(!String(filt).split(",").includes("badnum"))a=a.filter(s=>s.status!=="badnum");a=a.filter(s=>s.rating!=="black");
   if(filt==="due")a=a.filter(due);else if(filt==="today")a=a.filter(s=>(s.calls||[]).some(c=>c.outcome!=="fixnum"&&c.at&&c.at.startsWith(t)));else if(filt!=="all"){const ks=filt.split(",");a=a.filter(s=>ks.includes(s.status||"new"))}
@@ -509,8 +513,8 @@ function renderPane(isNew){
   const st=s.status||"new",ph=phones(s),calls=[...(s.calls||[])].reverse(),aps=[...(s.appts||[])].sort((x,y)=>(y.date+y.time).localeCompare(x.date+x.time)).map(a=>({...a,sid:s.id,sname:s.name}));
   $("pane").innerHTML=W`<div class="ph"><div><h2>${isNew?W("مدرسة جديدة"):B?`<bdi>${esc(s.name)}</bdi>`:esc(s.name)}</h2>${isNew?"":`<span class="tag s-${esc(st)}">${esc(STL[st])}</span>${s.next?` <span class="note" style="color:#1b1b1f">· متابعة ${esc(fmtD(s.next))}</span>`:""} ${apBadge(s)}`}</div><button class="x" id="closeP" aria-label="إغلاق">×</button></div>
   <div class="pb">
-  ${isNew?"":`<div class="sec"><div class="phones">${ph.length?ph.map(p=>`<a href="tel:${esc(p)}">${esc(p)}</a><a class="wa" href="${esc(wa(p))}" target="_blank" rel="noopener">واتساب</a>`).join(""):'<span class="note">ماكو رقم بعد. أضيفيه بالمعلومات تحت.</span>'}${/^https:\/\/([a-z0-9-]+\.)?(facebook|fb)\.(com|me)\//i.test(s.fb||"")?`<a class="fbl" href="${esc(s.fb)}" target="_blank" rel="noopener">📘 صفحة الفيسبوك</a>`:`<a class="fbl ghost" href="https://www.facebook.com/search/pages/?q=${encodeURIComponent(s.name||"")}" target="_blank" rel="noopener">🔎 دوري صفحتها بالفيسبوك</a>`}${/^https:\/\/(www\.)?instagram\.com\//i.test(s.ig||"")?`<a class="fbl ig" href="${esc(s.ig)}" target="_blank" rel="noopener">📸 الانستغرام</a>`:`<a class="fbl ghost" href="https://www.google.com/search?q=${encodeURIComponent((s.name||"")+" instagram")}" target="_blank" rel="noopener">🔎 دوري حسابها بالانستغرام</a>`}<a class="fbl ghost" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([s.name,s.area,gov(s)].filter(Boolean).join(" "))}" target="_blank" rel="noopener">📍 موقعها بالخريطة</a>${/^[^\s@<>"']+@[^\s@<>"']+$/.test(s.email||"")?`<a class="fbl ghost" href="mailto:${esc(s.email)}">✉️ ${esc(s.email)}</a>`:""}</div></div>
-  ${B&&(s.desc||s.prog||s.pstat||s.det)?`<div class="sec"><h3>عن الشركة</h3><dl class="bzdl">${[["الوصف",s.desc],["البرنامج",s.prog],["الحالة بالبرنامج",s.pstat],["الدفعة / المسار",s.det]].filter(x=>x[1]).map(([l,v])=>`<dt>${l}</dt><dd>${esc(v)}</dd>`).join("")}</dl></div>`:""}
+  ${isNew?"":`<div class="sec"><div class="phones">${ph.length?ph.map(p=>`<a href="tel:${esc(p)}">${esc(p)}</a>${p.length<7?"":`<a class="wa" href="${esc(wa(p))}" target="_blank" rel="noopener">واتساب</a>`}`).join(""):'<span class="note">ماكو رقم بعد. أضيفيه بالمعلومات تحت.</span>'}${/^https:\/\/([a-z0-9-]+\.)?(facebook|fb)\.(com|me)\//i.test(s.fb||"")?`<a class="fbl" href="${esc(s.fb)}" target="_blank" rel="noopener">📘 صفحة الفيسبوك</a>`:`<a class="fbl ghost" href="https://www.facebook.com/search/pages/?q=${encodeURIComponent(s.name||"")}" target="_blank" rel="noopener">🔎 دوري صفحتها بالفيسبوك</a>`}${/^https:\/\/(www\.)?instagram\.com\//i.test(s.ig||"")?`<a class="fbl ig" href="${esc(s.ig)}" target="_blank" rel="noopener">📸 الانستغرام</a>`:`<a class="fbl ghost" href="https://www.google.com/search?q=${encodeURIComponent((s.name||"")+" instagram")}" target="_blank" rel="noopener">🔎 دوري حسابها بالانستغرام</a>`}<a class="fbl ghost" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([s.name,s.area,gov(s)].filter(Boolean).join(" "))}" target="_blank" rel="noopener">📍 موقعها بالخريطة</a>${/^[^\s@<>"']+@[^\s@<>"']+$/.test(s.email||"")?`<a class="fbl ghost" href="mailto:${esc(s.email)}">✉️ ${esc(s.email)}</a>`:""}</div></div>
+  ${B&&(s.desc||s.prog||s.pstat||s.det)?`<div class="sec"><h3>${KB("عن الشركة","عن المجمع")}</h3><dl class="bzdl">${[["الوصف",s.desc],["البرنامج",s.prog],["الحالة بالبرنامج",s.pstat],["الدفعة / المسار",s.det]].filter(x=>x[1]).map(([l,v])=>`<dt>${l}</dt><dd>${esc(v)}</dd>`).join("")}</dl></div>`:""}
   <div class="sec"><h3>سجل الاتصالات (${calls.length})</h3>${calls.length?`<ul class="hist">${calls.map((c,i)=>`<li><div class="when">${esc(fmtD(String(c.at||"").slice(0,10)))} · <span class="tag s-${esc(c.outcome)}">${esc(c.outcome==="fixnum"?"تعديل الرقم":STL[c.outcome]||c.outcome)}</span>${isB()&&c.by?" · 📞 "+esc(byName(c.by)):""}${c.who?" · "+esc(c.who):""}${c.next?" · متابعة "+esc(fmtD(c.next)):""}${c.src&&c.outcome!=="fixnum"?`<span class="imp">${esc(c.src)}</span>`:""}</div>${c.notes?`<p>${esc(c.notes)}</p>`:""}${isB()?diagHtml(c,s):""}</li>`).join("")}</ul>`:W('<p class="note">ما مسجل أي اتصال لهذي المدرسة بعد.</p>')}</div>`}
   ${isNew?"":`${waBox(s,ph)}
   ${s.rating==="black"?W`<div class="blbox">🚫 هذي المدرسة بالـ Black list${s.rateNote?": "+esc(s.rateNote):""}. حتى ترجعيها اضغطي «رجّعيها لقائمة المدارس» تحت.</div>`:""}
@@ -545,9 +549,9 @@ function renderPane(isNew){
   <form class="sec" id="infoF"><h3>${isNew?"المعلومات":W("معلومات المدرسة")}</h3>
     <div class="grid">
       <label class="f full">اسم المدرسة<input id="iName" required value="${esc(s.name)}"></label>
-      <label class="f">المحافظة<input id="iGov" list="govL" value="${esc(s.gov||(isNew?"":gov(s)))}"><datalist id="govL">${GOVS.map(g=>`<option value="${g[0]}">`).join("")}</datalist></label>
+      <label class="f">المحافظة<input id="iGov" list="govL" value="${esc(s.gov||(isNew?KB("","بغداد"):gov(s)))}"><datalist id="govL">${GOVS.map(g=>`<option value="${g[0]}">`).join("")}</datalist></label>
       <label class="f">المنطقة / المديرية<input id="iArea" value="${esc(s.area)}"></label>
-      ${B?`<label class="f">القطاع<select id="iSec"><option value="">غير محدد</option>${sectors().map(x=>`<option${s.sector===x?" selected":""}>${esc(x)}</option>`).join("")}</select></label><label class="f full">شنو شغلها؟<input id="iDesc" value="${esc(s.desc||"")}"></label><label class="f full">الإيميل<input id="iEmail" class="ltr" inputmode="email" value="${esc(s.email||"")}"></label>`:W`<label class="f">نوع المدرسة<select id="iKind"><option value="">ما معروف</option><option${kindOf(s)==="أهلية"?" selected":""}>أهلية</option><option${kindOf(s)==="حكومية"?" selected":""}>حكومية</option></select></label>
+      ${isC()?"":B?`<label class="f">القطاع<select id="iSec"><option value="">غير محدد</option>${sectors().map(x=>`<option${s.sector===x?" selected":""}>${esc(x)}</option>`).join("")}</select></label><label class="f full">شنو شغلها؟<input id="iDesc" value="${esc(s.desc||"")}"></label><label class="f full">الإيميل<input id="iEmail" class="ltr" inputmode="email" value="${esc(s.email||"")}"></label>`:W`<label class="f">نوع المدرسة<select id="iKind"><option value="">ما معروف</option><option${kindOf(s)==="أهلية"?" selected":""}>أهلية</option><option${kindOf(s)==="حكومية"?" selected":""}>حكومية</option></select></label>
       <label class="f">مختبر حاسوب؟<select id="iLab"><option value="">ما معروف</option><option value="نعم"${s.lab==="نعم"?" selected":""}>نعم عندها</option><option value="لا"${s.lab==="لا"?" selected":""}>لا ماعدها</option></select></label>
       <label class="f">المرحلة<input id="iStage" value="${esc(s.stage)}" placeholder="ابتدائي، متوسط، كل المراحل…"></label>`}
       <label class="f full">رقم الهاتف (أكثر من رقم افصليهم بـ /)<input id="iPhone" class="ltr" inputmode="tel" value="${esc(s.phone)}"></label>
@@ -603,7 +607,7 @@ function renderPane(isNew){
     write(id,C=>C.doc(id).update(upd)).then(()=>toast(k==="black"?W("انضافت المدرسة للـ Black list، ما تطلع بالمدارس ولا بالمهام"):k?"انحفظ التقييم ✓":W("رجعت المدرسة لقائمة المدارس ✓")));
     if(k==="black"||cur.rating==="black")closePane();else renderPane();render()};
   $("infoF").onsubmit=e=>{e.preventDefault();
-    const v={name:$("iName").value.trim(),gov:normGov($("iGov").value),...(isB()?{sector:$("iSec").value,desc:$("iDesc").value.trim(),email:$("iEmail").value.trim()}:{lab:$("iLab").value,kind:$("iKind").value,stage:$("iStage").value.trim(),nominated:$("iNom").checked,nomBy:$("iNomBy").value.trim()}),area:$("iArea").value.trim(),phone:$("iPhone").value.trim(),contact:$("iContact").value.trim(),role:$("iRole").value.trim(),fb:(v=>/^https?:\/\//i.test(v)||!v?v:"https://"+v)($("iFb").value.trim()),ig:(v=>/^https?:\/\//i.test(v)||!v?v:/^@?[\w.]+$/.test(v)?"https://www.instagram.com/"+v.replace(/^@/,"")+"/":"https://"+v)($("iIg").value.trim()),note:$("iNote").value.trim()};
+    const v={name:$("iName").value.trim(),gov:normGov($("iGov").value),...(isC()?{grp:"comp"}:isB()?{sector:$("iSec").value,desc:$("iDesc").value.trim(),email:$("iEmail").value.trim()}:{lab:$("iLab").value,kind:$("iKind").value,stage:$("iStage").value.trim(),nominated:$("iNom").checked,nomBy:$("iNomBy").value.trim()}),area:$("iArea").value.trim(),phone:$("iPhone").value.trim(),contact:$("iContact").value.trim(),role:$("iRole").value.trim(),fb:(v=>/^https?:\/\//i.test(v)||!v?v:"https://"+v)($("iFb").value.trim()),ig:(v=>/^https?:\/\//i.test(v)||!v?v:/^@?[\w.]+$/.test(v)?"https://www.instagram.com/"+v.replace(/^@/,"")+"/":"https://"+v)($("iIg").value.trim()),note:$("iNote").value.trim()};
     if(!v.name){toast(W("اكتبي اسم المدرسة"));return}
     if(!db){toast("التخزين غير متوفر حالياً");return}
     if(isNew){const ref=curCol().doc();const doc={...v,source:"إضافة يدوية",status:"new",calls:[],last:"",next:"",created:stamp()};if(emp)doc.addedBy=me;
@@ -666,11 +670,11 @@ function renderReport(){const R=reportData(),S=R.S,n=S.length,c=S.filter(contact
   const P=k=>n?Math.round(k*100/n):0,st=R.st;
   const hot=(st.interested||0)+(st.followup||0)+(st.sent||0);
   const big=(v,l,sub,cls)=>`<div class="rk ${cls||""}"><span class="rl">${l}</span><b>${v}</b>${sub?`<span class="rs">${sub}</span>`:""}</div>`;
-  const tabs=[["overview","📋 الخلاصة"],["calls","📞 الاتصالات"],["geo","🗺️ "+(isB()?"المحافظات والقطاعات":"المحافظات والأنواع")],["opps","⭐ الفرص"],["team","👥 الفريق"]];
+  const tabs=[["overview","📋 الخلاصة"],["calls","📞 الاتصالات"],["geo","🗺️ "+(isC()?"المحافظات":isB()?"المحافظات والقطاعات":"المحافظات والأنواع")],["opps","⭐ الفرص"],["team","👥 الفريق"]];
   let body="";
   if(rtab==="overview"){
     const funnel=[[W("كل المدارس"),n,"#c9c7bd"],["تواصلنا وياها",c,"#5b8fd0"],["تتابع وياها (مهتمة أو متابعة)",hot+(st.visit||0)+(st.agreed||0),"#e0b400"],["عدها موعد أو زيارة",(st.visit||0)+(st.agreed||0),"#d98b00"],["تم الاتفاق",st.agreed||0,"#3f9a47"]];
-    body=`<div class="rkpis">${big(n,W("المدارس بالقائمة"),isB()?"الشركات والمؤسسات":esc(sheet?srcLabel(sheet):W("المدارس")))}${big(c,"تواصلنا وياها",W`<span class="prog"><i style="width:${pct}%"></i></span>${pct}% من المدارس`,"blue")}${big(R.calls.length,"اتصالات "+PL[rp],R.touched.size+W(" مدرسة"),"yel")}${big(st.agreed||0,"تم الاتفاق",(st.refused||0)+" رفضت","green")}</div>
+    body=`<div class="rkpis">${big(n,W("المدارس بالقائمة"),isB()?KB("الشركات والمؤسسات","المجمعات السكنية"):esc(sheet?srcLabel(sheet):W("المدارس")))}${big(c,"تواصلنا وياها",W`<span class="prog"><i style="width:${pct}%"></i></span>${pct}% من المدارس`,"blue")}${big(R.calls.length,"اتصالات "+PL[rp],R.touched.size+W(" مدرسة"),"yel")}${big(st.agreed||0,"تم الاتفاق",(st.refused||0)+" رفضت","green")}</div>
     <div class="rmini">${[["⭐ مهتمة",st.interested||0],["🔁 متابعة",st.followup||0],["📅 مواعيد جاية",R.upA.length],["☎️ بانتظار أول اتصال",S.filter(s=>!contacted(s)&&phones(s).length).length]].map(([l,v])=>`<div><b>${v}</b><span>${l}</span></div>`).join("")}</div>
     <div class="card"><h3>مسار التواصل</h3><div class="funnel">${funnel.map(([l,v,col])=>`<div class="fr"><span class="fl2">${l}</span><span class="fb"><i style="width:${Math.max(v?2:0,P(v))}%;background:${col}"></i></span><span class="fn">${v} <small>${P(v)}%</small></span></div>`).join("")}</div></div>`}
   else if(rtab==="calls"){
@@ -683,14 +687,14 @@ function renderReport(){const R=reportData(),S=R.S,n=S.length,c=S.filter(contact
     <div class="tw"><table class="rt"><thead><tr><th>المدرسة</th><th>المحافظة</th><th>النتيجة</th><th>منو اتصل</th><th>حجينا ويا</th><th>المتابعة</th><th>الملاحظات</th></tr></thead><tbody>${dc.map(([s,c])=>`<tr><td><button class="lnk2" data-open="${esc(s.id)}">${esc(s.name)}</button></td><td>${esc(gov(s))}</td><td><span class="tag s-${esc(c.outcome||"")}">${esc(STL[c.outcome]||c.outcome||"")}</span></td><td>${c.by?esc(byName(c.by)+(c.by===me?" (انتي)":"")):"—"}</td><td>${esc(c.who||"")}</td><td>${c.next?esc(fmtD(c.next)):""}</td><td>${esc(c.notes||"")}</td></tr>`).join("")}</tbody></table></div>`:'<p class="note">ماكو اتصالات بهذا اليوم.</p>'}</div>
     <div class="card"><h3>نتائج الاتصالات ${PL[rp]}</h3>${R.calls.length?bars(ST.slice(1).map(([k,l])=>[l,R.oc[k]||0,SCOL[k]]).filter(x=>x[1])):'<p class="note">ماكو اتصالات بهذي الفترة.</p>'}</div>
     <div class="card"><h3>حالة المدارس هسه</h3>${bars(ST.map(([k,l])=>[l,st[k]||0,SCOL[k]]).filter(x=>x[1]))}</div></div>`}
-  else if(rtab==="team"){const M=teamStats();if(!emp)staff.forEach(k=>{if(!M.has(k))M.set(k,{td:0,wk:0,all:0,hot:0,vis:0,ok:0})});const rows=[...M.entries()].filter(([k])=>!emp||k===me).sort((a,b)=>(b[0]?1:0)-(a[0]?1:0)||b[1].td-a[1].td||b[1].wk-a[1].wk||b[1].all-a[1].all);needNames(rows.map(r=>r[0]));
+  else if(rtab==="team"){const M=teamStats();if(!emp)staff.filter(k=>!isB()||grpOf(k)===sheet).forEach(k=>{if(!M.has(k))M.set(k,{td:0,wk:0,all:0,hot:0,vis:0,ok:0})});const rows=[...M.entries()].filter(([k])=>!emp||k===me).sort((a,b)=>(b[0]?1:0)-(a[0]?1:0)||b[1].td-a[1].td||b[1].wk-a[1].wk||b[1].all-a[1].all);needNames(rows.map(r=>r[0]));
     const nm=k=>k?byName(k)+(k===me?" (حسابي)":""):"قبل الحسابات (اتصالات قديمة)";
     body=`<div class="card"><h3>كل موظف</h3><p class="note" style="margin:0 0 8px">كل اتصال ينحسب للحساب اللي سجّله.</p>${rows.length?`<div class="tw"><table class="rt"><thead><tr><th>الموظف</th><th class="n">اتصالات اليوم</th><th class="n">اتصالات الأسبوع</th><th class="n">كل الاتصالات</th><th class="n">مهتمة</th><th class="n">زيارات</th><th class="n">اتفاق</th></tr></thead><tbody>${rows.map(([k,r])=>`<tr><td>${esc(nm(k))}</td><td class="n">${k?`${r.td} / ${goalOf(k)}${r.td>=goalOf(k)?" ✅":""}`:"—"}</td><td class="n">${r.wk}</td><td class="n">${r.all}</td><td class="n">${r.hot}</td><td class="n">${r.vis}</td><td class="n">${r.ok}</td></tr>`).join("")}</tbody></table></div>`:'<p class="note">ماكو اتصالات بعد.</p>'}</div>
-    <div class="card" style="margin-top:12px"><h3>عدد اتصالات اليوم لكل موظف</h3>${isOwn?`<div class="gset">${staff.map(k=>`<label class="f">${esc(byName(k))}<input type="number" min="1" inputmode="numeric" data-goal="${esc(k)}" value="${goalOf(k)}"></label>`).join("")}<label class="f">الإدارة<input id="gD" type="number" min="1" inputmode="numeric" value="${goals.daily}"></label><button class="btn y" id="gSave">حفظ</button></div>${staff.length?"":'<p class="note">أسماء الموظفين تطلع هنا بعد ما تحطين باسورد لكل واحد.</p>'}`:`<p class="note">المطلوب منك اليوم ${goalOf(me)} اتصال. الإدارة بس تكدر تغيره.</p>`}
+    <div class="card" style="margin-top:12px"><h3>عدد اتصالات اليوم لكل موظف</h3>${isOwn?`<div class="gset">${staff.map(k=>`<label class="f">${esc(byName(k))}<input type="number" min="1" inputmode="numeric" data-goal="${esc(k)}" value="${goalOf(k)}"><select data-grp="${esc(k)}" aria-label="شغل ${esc(byName(k))}"><option value="biz">يتصل بالشركات</option><option value="comp"${grpOf(k)==="comp"?" selected":""}>يتصل بالمجمعات</option></select></label>`).join("")}<label class="f">الإدارة<input id="gD" type="number" min="1" inputmode="numeric" value="${goals.daily}"></label><button class="btn y" id="gSave">حفظ</button></div>${staff.length?"":'<p class="note">أسماء الموظفين تطلع هنا بعد ما تحطين باسورد لكل واحد.</p>'}`:`<p class="note">المطلوب منك اليوم ${goalOf(me)} اتصال. الإدارة بس تكدر تغيره.</p>`}
     <p class="note" style="margin:8px 0 0">كل موظف يدخل بالرمز مالته، واتصالاته تنحسب باسمه.</p></div>${callLog(rows.map(r=>r[0]).filter(Boolean),R.calls)}`}
   else if(rtab==="geo"){
     body=W`<div class="card"><h3>حسب المحافظة</h3><div class="tw"><table class="rt"><thead><tr><th>المحافظة</th><th class="n">المدارس</th><th>نسبة التواصل</th><th class="n">باقي</th><th class="n">مهتمة/موعد</th><th class="n">اتفاق</th>${isB()?"":`<th class="n">عدها مختبر</th>`}</tr></thead><tbody>${[...R.G.entries()].sort((x,y)=>y[1].n-x[1].n).map(([g,r])=>`<tr><td><b>${esc(g)}</b></td><td class="n">${r.n}</td><td><span class="prog sm"><i style="width:${r.n?r.c*100/r.n:0}%"></i></span> ${r.c}</td><td class="n">${r.n-r.c}</td><td class="n">${r.hot}</td><td class="n">${r.ok}</td>${isB()?"":`<td class="n">${r.lab}</td>`}</tr>`).join("")}</tbody></table></div></div>
-    ${isB()?sectorCard(S):W`<div class="cards" style="margin-top:12px"><div class="card"><h3>حكومية أو أهلية</h3><table class="rt"><thead><tr><th></th><th class="n">المدارس</th><th class="n">تواصلنا</th><th class="n">مهتمة+</th></tr></thead><tbody>${[["أهلية","أهلية"],["حكومية","حكومية"],["ما معروف","?"]].map(([l,k])=>`<tr><td>${l}</td><td class="n">${R.K[k][0]}</td><td class="n">${R.K[k][1]}</td><td class="n">${R.K[k][2]}</td></tr>`).join("")}</tbody></table></div>
+    ${isC()?"":isB()?sectorCard(S):W`<div class="cards" style="margin-top:12px"><div class="card"><h3>حكومية أو أهلية</h3><table class="rt"><thead><tr><th></th><th class="n">المدارس</th><th class="n">تواصلنا</th><th class="n">مهتمة+</th></tr></thead><tbody>${[["أهلية","أهلية"],["حكومية","حكومية"],["ما معروف","?"]].map(([l,k])=>`<tr><td>${l}</td><td class="n">${R.K[k][0]}</td><td class="n">${R.K[k][1]}</td><td class="n">${R.K[k][2]}</td></tr>`).join("")}</tbody></table></div>
     <div class="card"><h3>مختبر الحاسوب</h3><table class="rt"><thead><tr><th></th><th class="n">المدارس</th><th class="n">تواصلنا</th></tr></thead><tbody>${[["عندها مختبر","نعم"],["بدون مختبر","لا"],["ما معروف","?"]].map(([l,k])=>`<tr><td>${l}</td><td class="n">${R.L[k][0]}</td><td class="n">${R.L[k][1]}</td></tr>`).join("")}</tbody></table></div></div>`}`}
   else{const o=S.filter(s=>["interested","visit","agreed","followup","sent"].includes(s.status));const grp=[["agreed","✅ تم الاتفاق"],["visit","📅 عدها موعد/زيارة"],["sent","📨 أرسلنا العرض"],["interested","⭐ مهتمة"],["followup","🔁 متابعة"]];
     body=o.length?grp.map(([k,h])=>{const l=o.filter(s=>s.status===k).sort((x,y)=>String(y.last||"").localeCompare(String(x.last||"")));return l.length?W`<div class="card" style="margin-bottom:12px"><h3>${h} <span class="tag s-${k}">${l.length}</span></h3><div class="tw"><table class="rt"><thead><tr><th>المدرسة</th><th>المحافظة</th><th>آخر اتصال</th><th>آخر ملاحظة</th></tr></thead><tbody>${l.map(s=>`<tr><td><button class="lnk2" data-open="${esc(s.id)}">${esc(s.name)}</button></td><td>${esc(gov(s))}</td><td>${esc(fmtD(String(s.last||"").slice(0,10)))}</td><td class="nt">${esc(((s.calls||[]).slice(-1)[0]||{}).notes||"")}</td></tr>`).join("")}</tbody></table></div></div>`:""}).join(""):'<div class="empty">بعد ماكو فرص.</div>'}
@@ -703,11 +707,11 @@ function renderReport(){const R=reportData(),S=R.S,n=S.length,c=S.filter(contact
   $("vReport").querySelectorAll("[data-who]").forEach(b=>b.onclick=()=>{rwho=b.dataset.who;renderReport()});
   $("vReport").querySelectorAll("[data-day]").forEach(b=>b.onclick=()=>{rday=b.dataset.day;renderReport()});
   if($("rDay"))$("rDay").onchange=e=>{if(e.target.value){rday=e.target.value;renderReport()}};
-  if($("gSave"))$("gSave").onclick=async()=>{const n=v=>Math.max(1,parseInt(v,10)||GDEF.daily),old=goals,per={};$("vReport").querySelectorAll("[data-goal]").forEach(i=>{per[i.dataset.goal]=n(i.value)});
-    goals={daily:n($("gD").value),per};try{await db.doc("meta/goals").set(goals);toast("انحفظ عدد الاتصالات لكل موظف ✓")}catch(e){goals=old;toast("ما انحفظ، جربي مرة ثانية")}render()};
+  if($("gSave"))$("gSave").onclick=async()=>{const n=v=>Math.max(1,parseInt(v,10)||GDEF.daily),old=goals,per={};$("vReport").querySelectorAll("[data-goal]").forEach(i=>{per[i.dataset.goal]=n(i.value)});const grp={};$("vReport").querySelectorAll("[data-grp]").forEach(i=>{if(i.value==="comp")grp[i.dataset.grp]="comp"});
+    goals={daily:n($("gD").value),per,grp};try{await db.doc("meta/goals").set(goals);toast("انحفظ عدد الاتصالات لكل موظف ✓")}catch(e){goals=old;toast("ما انحفظ، جربي مرة ثانية")}render()};
   $("rG").onchange=e=>{rg=e.target.value;renderReport()};
   $("rCopy").onclick=async()=>{try{await navigator.clipboard.writeText(summary());toast("انسخ الملخص، الصقيه بالواتساب أو الإيميل")}catch(e){toast("ما كدرت أنسخ")}};
-  $("rDl").onclick=async()=>{const data=summary();try{const dl=await claude.use("downloads");if(dl){await dl.save({filename:(isB()?"business":"school")+"-report-"+today()+".txt",data});return}}catch(e){console.warn(e)}try{await navigator.clipboard.writeText(data);toast("انسخ التقرير")}catch(e){toast("ما كدرت أحمّل التقرير")}}}
+  $("rDl").onclick=async()=>{const data=summary();try{const dl=await claude.use("downloads");if(dl){await dl.save({filename:(isC()?"compounds":isB()?"business":"school")+"-report-"+today()+".txt",data});return}}catch(e){console.warn(e)}try{await navigator.clipboard.writeText(data);toast("انسخ التقرير")}catch(e){toast("ما كدرت أحمّل التقرير")}}}
 function summary(){const R=reportData(),S=R.S,c=S.filter(contacted).length,PL={today:"اليوم",week:"هذا الأسبوع",month:"هذا الشهر",all:"من البداية"};
   const L=[W("تقرير التواصل مع المدارس · IoT KIDS"),"التاريخ: "+fmtD(today())+" · الفترة: "+PL[rp]+(rg?" · المحافظة: "+rg:"")+(sheet&&!isB()?" · الشيت: "+(srcLabel(sheet)):""),"",
   W("عدد المدارس: ")+S.length,"تواصلنا وياها: "+c+" ("+(S.length?Math.round(c*100/S.length):0)+"%)","اتصالات "+PL[rp]+": "+R.calls.length+" على "+R.touched.size+W(" مدرسة"),
@@ -766,7 +770,7 @@ let me="",isOwn=false,userNS=null,pnames={},pAsked=new Set();
 const GDEF={daily:20,per:{}};let goals={...GDEF};
 const goalOf=k=>+(goals.per||{})[k]||goals.daily;
 async function initUser(){try{userNS=await claude.use("user");if(userNS){me=(await userNS.id())||"";isOwn=!!(await userNS.isOwner());await needNames([me])}}catch(e){console.warn(e)}render()}
-async function loadGoals(){try{const m=await db.doc("meta/goals").get(),v=m.exists&&m.data()||{},g={daily:+v.daily||GDEF.daily,per:v.per||{}};if(JSON.stringify(g)!==JSON.stringify(goals)){goals=g;render()}}catch(e){console.warn(e)}}
+async function loadGoals(){try{const m=await db.doc("meta/goals").get(),v=m.exists&&m.data()||{},g={daily:+v.daily||GDEF.daily,per:v.per||{},grp:v.grp||{}};if(JSON.stringify(g)!==JSON.stringify(goals)){goals=g;if(emp&&sheet!==grpOf(me)){sheet=grpOf(me);applySheet()}render()}}catch(e){console.warn(e)}}
 setInterval(()=>{if(loaded&&db)loadGoals()},30000); // حتى يوصل الموظف العدد الجديد بدون تحديث الصفحة
 function realCalls(s){return(s.calls||[]).filter(c=>!c.src&&c.outcome!=="fixnum"&&c.at)}
 function teamStats(){const t=today(),w=weekStart(),M=new Map();raw().forEach(s=>realCalls(s).forEach(c=>{const k=c.by||"",d=c.at.slice(0,10);const r=M.get(k)||{td:0,wk:0,all:0,hot:0,vis:0,ok:0};r.all++;if(d>=w)r.wk++;if(d===t)r.td++;if(c.outcome==="interested")r.hot++;if(c.outcome==="visit")r.vis++;if(c.outcome==="agreed")r.ok++;M.set(k,r)}));return M}
@@ -780,8 +784,8 @@ const coName=n=>{const w=String(n||"").toLowerCase().replace(/[\u064B-\u0652\u06
 const mix=t=>{let x=parseInt(hash(t),36)>>>0;x^=x>>>16;x=Math.imul(x,0x85ebca6b);x^=x>>>13;x=Math.imul(x,0xc2b2ae35);x^=x>>>16;return((x>>>0)+1)/4294967297};
 const empCall=s=>realCalls(s).filter(c=>String(c.by||"").startsWith("n:"));
 let ownC=null;
-function owners(){const per=goals.per||{},sig=JSON.stringify(per)+BIZ.size;if(ownC&&ownC.src===BIZ&&ownC.sig===sig)return ownC.map;
-  const ids=Object.keys(per).filter(k=>+per[k]>0).sort(),S=[...BIZ.values()],up=new Map(S.map(s=>[s.id,s.id])),seen=new Map(),map=new Map();
+function owners(){const per=goals.per||{},M=isC()?CMP:BIZ,sig=JSON.stringify([per,goals.grp])+M.size;if(ownC&&ownC.src===M&&ownC.sig===sig)return ownC.map;
+  const ids=Object.keys(per).filter(k=>+per[k]>0&&grpOf(k)===KB("biz","comp")).sort(),S=[...M.values()],up=new Map(S.map(s=>[s.id,s.id])),seen=new Map(),map=new Map();
   const find=x=>{while(up.get(x)!==x)x=up.get(x);return x};
   S.forEach(s=>{const K=phones(s).map(pkey).filter(Boolean).map(p=>"p"+p);const n=coName(s.name);if(n)K.push("n"+n);
     (String(s.email||"").toLowerCase().match(/@[a-z0-9.-]+\.[a-z]+/g)||[]).forEach(d=>{d=d.slice(1);if(!MAILS.test(d))K.push("e"+d)});
@@ -791,7 +795,7 @@ function owners(){const per=goals.per||{},sig=JSON.stringify(per)+BIZ.size;if(ow
     let o=c?c.by:add?add.addedBy:"";
     if(!o&&ids.length){const rep=L.slice().sort((a,b)=>String(a.created||"").localeCompare(String(b.created||""))||(a.id<b.id?-1:1))[0].id;let best=-1;ids.forEach(k=>{const v=-per[k]/Math.log(mix(k+"|"+rep));if(v>best){best=v;o=k}})}
     L.forEach(s=>{const l=empCall(s).slice(-1)[0];map.set(s.id,l?l.by:o)})});
-  ownC={src:BIZ,sig,map};return map}
+  ownC={src:M,sig,map};return map}
 const isMine=s=>{const o=owners().get(s.id);return!o||o===me};
 const newOne=s=>!contacted(s)&&(s.status||"new")==="new"&&s.rating!=="black"&&phones(s).length&&!s.next;
 function myQueue(){const td=(teamStats().get(me)||{}).td||0;
@@ -805,7 +809,11 @@ const FBQ={who:["ويا منو صار الحجي","اسم الشخص وصفته 
   what:["شنو كال الشخص","جملة أو جملتين عن الحجي: شنو كال، شنو سأل، وشنو طلب"],
   why:["سبب الرفض","ليش رفضوا: السعر، الوقت، ما يحتاجون، لو القرار مو بيدهم. إذا ما كالوا، ينسألون قبل ما تنسد المكالمة"],
   next:["الخطوة الجاية وشوكت","منو يسوي شنو وبأي يوم، ويتحدد «موعد المتابعة الجاية» حتى تطلع المدرسة بمهام ذاك اليوم"]};
-const FBX={biz:{refused:"حجيت ويا أستاذ علي، مدير الموارد البشرية. رفض لأن ميزانية هاي السنة خلصت. وضحتله إن المؤسسة ما تدفع شي وبس تنشر العرض، وطلب أرجعله الأحد.",
+const FBX={comp:{refused:"حجيت ويا أستاذ علي، مدير المجمع. رفض لأن ما ينشرون إعلانات بكروب السكان. اقترحت إعلان بالاستعلامات، وطلب أرجعله الأحد.",
+  agreed:"حجيت ويا ست زينب، مسؤولة خدمة السكان. وافقت تنشر العرض بكروب السكان. تريد التصميم واتساب، وأتأكد منها يوم الأحد إذا انتشر.",
+  visit:"حجيت ويا أستاذ حسين، مدير المجمع. مهتم ويريد يشوف نماذج من شغل الأطفال. الزيارة الثلاثاء الساعة 11 بإدارة المجمع.",
+  sent:"حجيت ويا ست ميسون من إدارة المجمع. سألت عن الأعمار والمسابقة، ودزيت العرض واتساب. تعرضه على المدير، وأتصل الأربعاء 11 الصبح."},
+ biz:{refused:"حجيت ويا أستاذ علي، مدير الموارد البشرية. رفض لأن ميزانية هاي السنة خلصت. وضحتله إن المؤسسة ما تدفع شي وبس تنشر العرض، وطلب أرجعله الأحد.",
   agreed:"حجيت ويا ست زينب، مسؤولة العلاقات. وافقت تنشر العرض بكروب الموظفين. تريد التصميم واتساب، وأتأكد منها يوم الأحد إذا انتشر.",
   visit:"حجيت ويا أستاذ حسين، المدير الإداري. مهتم ويريد يشوف نماذج من شغل الأطفال. الزيارة الثلاثاء الساعة 11 بمقر الشركة.",
   sent:"حجيت ويا ست ميسون، مسؤولة الموارد البشرية. سألت عن الأعمار والمسابقة، ودزيت العرض واتساب. تعرضه على المدير، وأتصل الأربعاء 11 الصبح."},
@@ -814,7 +822,9 @@ const FBX={biz:{refused:"حجيت ويا أستاذ علي، مدير الموا
   visit:"حجيت ويا أستاذ حسين، المدير. مهتم بالمسابقات ويريد يعرف عن تدريب المعلمين. الزيارة الثلاثاء الساعة 11، والمستثمر راح يحضر.",
   sent:"حجيت ويا ست ميسون، المعاونة. طلبت البروبوزل ودزيته واتساب. تعرضه على المدير، وأخذت رقمه، وأتصل الأربعاء 11 الصبح."}};
 /* نصيحة البيع حسب نتيجة المكالمة والكلام المكتوب بالملاحظة: [وصف الحالة، شنو نسوي]. b = شركة، مو مدرسة */
-function saleTip(c,b){const o=c.outcome,n=String(c.notes||"").replace(/[أإآ]/g,"ا"),is=r=>r.test(n);
+const cpT=t=>[["المؤسسة ما تدفع شي، بس تنشر العرض لموظفيها","الإدارة ما تدفع شي، بس تنشر العرض للسكان"],["بكروب الموظفين","بكروب السكان"],["أكو موظفين عدهم أطفال","أكو عوائل بالمجمع عدهم أطفال"],["كم موظف سأل","كم عائلة سألت"]].reduce((x,[a,b])=>x.split(a).join(b),t);
+function saleTip(c,b){return b==="comp"?saleTip0(c,true).map(cpT):saleTip0(c,b)}
+function saleTip0(c,b){const o=c.outcome,n=String(c.notes||"").replace(/[أإآ]/g,"ا"),is=r=>r.test(n);
   const money=/فلوس|غالي|سعر|ميزاني|كلف/,busy=/مشغول|مزدحم|الوقت|امتحان/,boss=/ادار|مدير|مستثمر|مالك|القرار|ترفع|يوافق|توافق/,back=/(ترجع|يرجع|يرجعون|هي|هم|راح)\s+(تتصل|يتصل|تخابر|يخابر)/,later=/سنة جاي|السنة الجاي|بعد فترة|بعدين|غير وقت/;
   if(o==="refused"){
     if(is(money))return["الرفض بسبب الفلوس",b?"توضيح إن المؤسسة ما تدفع شي، بس تنشر العرض لموظفيها والاشتراك على الأهل. السؤال: «نكدر ندزه بس بكروب الموظفين؟»":"الحجي أول شي عن فايدة المدرسة، مو عن السعر. السؤال: «شنو أهم إلكم، تدريب المعلمين لو المسابقات؟» وإذا بقى السعر هو المشكلة، ينعرض على الإدارة"];
@@ -840,7 +850,7 @@ function noteFb(c){const o=c.outcome;if(o==="noanswer"||o==="badnum"||o==="wa"||
   return{c,miss,score:(need.length-miss.length)/need.length}}
 const fbO={};
 const fbDot=x=>/[.؟!»]$/.test(x)?x:x+".";
-function fbCard(L,key,title,b){const t=today(),w=x=>b?bw(x):x,nm=s=>`<button class="lnk2" data-fbo="${b?"b":"s"}:${esc(s.id)}">${esc(s.name)}</button>`;
+function fbCard(L,key,title,b){const t=today(),w=x=>b?bw(x,b==="comp"):x,fx=FBX[b==="comp"?"comp":b?"biz":"sch"],nm=s=>`<button class="lnk2" data-fbo="${b==="comp"?"c":b?"b":"s"}:${esc(s.id)}">${esc(s.name)}</button>`;
   const calls=L.slice().sort((x,y)=>String(y.at).localeCompare(String(x.at))),F=calls.map(noteFb).filter(Boolean).slice(0,20);
   const open=key in fbO?fbO[key]:key==="me",tag=c=>`<span class="tag s-${esc(c.outcome)}">${esc((b?STB:STS).find(x=>x[0]===c.outcome)?.[1]||c.outcome)}</span>`;
   const box=(sum,body)=>`<details class="fbk" data-fb="${esc(key)}"${open?" open":""}><summary>${sum}</summary>${body}</details>`;
@@ -848,12 +858,12 @@ function fbCard(L,key,title,b){const t=today(),w=x=>b?bw(x):x,nm=s=>`<button cla
   const last=new Map();calls.forEach(c=>{if(!last.has(c.s.id))last.set(c.s.id,c)});
   const idle=[...last.values()].filter(c=>{const s=c.s,l=(s.calls||[]).filter(x=>x.outcome!=="fixnum").slice(-1)[0];return s.rating!=="black"&&l&&l.at===c.at&&(!s.next||s.next<t)&&!(s.appts||[]).some(a=>!a.done&&a.date>=t)});
   const HOT=["interested","visit","sent","followup"],op=idle.filter(c=>HOT.includes(c.outcome)).sort((x,y)=>HOT.indexOf(x.outcome)-HOT.indexOf(y.outcome)||String(x.at).localeCompare(String(y.at))),na=idle.filter(c=>c.outcome==="noanswer").length;
-  if(!F.length&&!na)return box(`<b>${title}</b>${key==="me"?"":" <small>بعد ماكو مكالمة بيها رد</small>"}`,`<p>${w("الفيد باك يطلع هنا بعد أول مكالمة بيها رد: شلون نقرب المدرسة من البيع، وشنو ناقص بالملاحظة.")}</p><p class="fbx"><b>مثال على ملاحظة كاملة:</b> «${esc(FBX[b?"biz":"sch"].sent)}»</p>`);
+  if(!F.length&&!na)return box(`<b>${title}</b>${key==="me"?"":" <small>بعد ماكو مكالمة بيها رد</small>"}`,`<p>${w("الفيد باك يطلع هنا بعد أول مكالمة بيها رد: شلون نقرب المدرسة من البيع، وشنو ناقص بالملاحظة.")}</p><p class="fbx"><b>مثال على ملاحظة كاملة:</b> «${esc(fx.sent)}»</p>`);
   const sc=F.length?Math.round(F.reduce((n,f)=>n+f.score,0)*10/F.length):0,cnt={};F.forEach(f=>f.miss.forEach(k=>cnt[k]=(cnt[k]||0)+1));
   const top=Object.entries(cnt).sort((x,y)=>y[1]-x[1]),bad=F.filter(f=>f.miss.length),ref=F.filter(f=>f.c.outcome==="refused"||f.c.outcome==="agreed"||f.c.outcome==="visit").map(f=>f.c).filter((c,i,l)=>l.findIndex(x=>x.s.id===c.s.id)===i&&!op.includes(c)).slice(0,3);
   const gm=new Map();op.forEach(c=>{const k=saleTip(c,b)[0];gm.set(k,[...(gm.get(k)||[]),c])});const G=[...gm].slice(0,4);
   const tip=(c,why)=>{const[a,d]=saleTip(c,b);return`<div class="fbn">${nm(c.s)} ${tag(c)} <small>${why}</small><div><b>${a}</b></div><div>👉 ${fbDot(d)}</div></div>`};
-  const ex=FBX[b?"biz":"sch"],bo=bad[0]&&bad[0].c.outcome;
+  const ex=fx,bo=bad[0]&&bad[0].c.outcome;
   const DT=b?diagTop(calls):null;
   return box(`<b>${title}</b> <small>${[op.length?`🔥 ${op.length} ${op.length>1&&op.length<11?"فرص تحتاج":"فرصة تحتاج"} متابعة`:"",F.length?`📝 الملاحظات ${sc} من 10`:""].filter(Boolean).join(" · ")}</small>`,
    (DT&&DT.top.length?`<p>🔎 <b>أكثر مشكلة تتكرر:</b> ${DT.top.slice(0,2).map(([k,n])=>`${esc(k)} (${n} من ${DT.n} اتصال)`).join("، ")}</p>`:"")+
@@ -867,32 +877,32 @@ function callDiag(c,s){if(c.src||c.ch==="wa"||c.outcome==="fixnum"||c.outcome===
   const R=realCalls(s).slice().sort((x,y)=>String(x.at).localeCompare(String(y.at))),i=R.findIndex(x=>x.at===c.at&&x.outcome===c.outcome&&x.by===c.by),later=R.slice(i+1),o=c.outcome;
   if(o==="noanswer"){if(later.some(x=>x.outcome!=="noanswer"))return{k:"",a:"ما ردوا، وبعدها انعاد الاتصال وصار بيه نتيجة",d:""};
     const m=R.slice(0,i+1).filter(x=>x.outcome==="noanswer").length;
-    return m>=3?{k:"ما ردوا",a:"ما ردوا "+m+" مرات",d:"رسالة واتساب قصيرة تعرف بينا وبالعرض، أو رقم ثاني للشركة من صفحتها"}:{k:"ما ردوا",a:"ما ردوا",d:"ينعاد الاتصال بيوم ثاني، "+(+String(c.at).slice(11,13)<12?"وبعد الظهر":"ومن الصبح")}}
-  if(o==="badnum")return{k:"الرقم غلط",a:"الرقم غير صحيح",d:"ينطلع الرقم الصحيح من صفحة الشركة أو موقعها، ويتعدل بمعلوماتها"};
-  const f=noteFb(c),miss=f?f.miss:[],[a,d]=saleTip(c,true),rest=miss.length?"ناقص بالملاحظة: "+miss.map(k=>FBQ[k][0]).join("، "):"";
+    return m>=3?{k:"ما ردوا",a:"ما ردوا "+m+" مرات",d:"رسالة واتساب قصيرة تعرف بينا وبالعرض، أو رقم ثاني "+(s.grp==="comp"?"للمجمع من صفحته":"للشركة من صفحتها")}:{k:"ما ردوا",a:"ما ردوا",d:"ينعاد الاتصال بيوم ثاني، "+(+String(c.at).slice(11,13)<12?"وبعد الظهر":"ومن الصبح")}}
+  if(o==="badnum")return{k:"الرقم غلط",a:"الرقم غير صحيح",d:s.grp==="comp"?"ينطلع الرقم الصحيح من صفحة المجمع، ويتعدل بمعلوماته":"ينطلع الرقم الصحيح من صفحة الشركة أو موقعها، ويتعدل بمعلوماتها"};
+  const f=noteFb(c),miss=f?f.miss:[],[a,d]=saleTip(c,s.grp==="comp"?"comp":true),rest=miss.length?"ناقص بالملاحظة: "+miss.map(k=>FBQ[k][0]).join("، "):"";
   if(!String(c.notes||"").trim())return{k:"ماكو ملاحظة",a:"ماكو ملاحظة، فما ينعرف وين وكفت المكالمة",d:"تنكتب بعد المكالمة مباشرة: ويا منو صار الحجي، شنو كال، "+(o==="refused"?"وليش رفض":"وشنو الخطوة الجاية")};
   if(o==="refused")return{k:a,a,d,rest};
   if(miss.includes("next")&&!later.length)return{k:"ماكو موعد متابعة",a:"المكالمة انتهت بدون موعد جاي، و"+(a.startsWith("ال")||a.startsWith("صاحب")?a:"الحالة: "+a),d,rest};
-  if(miss.length)return{k:"الملاحظة ناقصة",a:"الملاحظة ناقصة",d:miss.map(k=>bw(FBQ[k][1])).join(". "),rest};
+  if(miss.length)return{k:"الملاحظة ناقصة",a:"الملاحظة ناقصة",d:miss.map(k=>bw(FBQ[k][1],s.grp==="comp")).join(". "),rest};
   return{k:"",a:"مكالمة زينة والملاحظة كاملة",d:later.length?"":d}}
 const diagHtml=(c,s)=>{const g=callDiag(c,s);return g?`<div class="cdg${g.k?"":" ok"}">${g.k?"🔎 وين المشكلة:":"✅"} <b>${esc(g.a)}</b>${g.d?`<br>👉 ${esc(fbDot(g.d))}`:""}${g.rest?`<br><small>${esc(g.rest)}</small>`:""}</div>`:""};
 function diagTop(L){const m=new Map();let n=0;L.forEach(c=>{const g=callDiag(c,c.s);if(!g)return;n++;if(g.k)m.set(g.k,(m.get(g.k)||0)+1)});return{n,top:[...m].sort((a,b)=>b[1]-a[1])}}
 /* نصيحة بداية اليوم: تطلع للموظف أول ما يفتح حسابه، حسب اتصالات وملاحظات آخر يوم اشتغل بيه قبل اليوم */
 function mornHtml(){const t=today(),C=callsOf(schools,k=>k===me),days=C.map(c=>String(c.at).slice(0,10)).filter(d=>d&&d<t).sort(),d=days.pop(),g=goalOf(me);
-  const nm=s=>`<button class="lnk2" data-fbo="b:${esc(s.id)}">${esc(s.name)}</button>`,go=`<button class="btn y" id="mnGo" style="margin-top:14px;width:100%">يلا نبدي 💪 هدف اليوم ${g} اتصال</button>`;
+  const nm=s=>`<button class="lnk2" data-fbo="${KB("b","c")}:${esc(s.id)}">${esc(s.name)}</button>`,go=`<button class="btn y" id="mnGo" style="margin-top:14px;width:100%">يلا نبدي 💪 هدف اليوم ${g} اتصال</button>`;
   const D=C.filter(c=>String(c.at).slice(0,10)===d),live=s=>!s.deleted&&s.rating!=="black";
   const lastOf=s=>(s.calls||[]).filter(x=>x.outcome!=="fixnum").slice(-1)[0],mine=[...schools.values()].filter(s=>live(s)&&(lastOf(s)||{}).by===me);
   const due=mine.filter(s=>s.next&&s.next<=t).sort((a,b)=>a.next.localeCompare(b.next));
-  if(!d)return`<p>هاي أول مرة، وبعد ماكو اتصالات من قبل. ثلاث أشياء تخلي المكالمة تنجح:</p><ol class="mnl"><li><b>البداية القصيرة:</b> الاسم، ومن وين نتصل، وليش، بجملتين بس.</li><li><b>السؤال قبل الشرح:</b> «أكو موظفين عدكم أطفال بين 8 و15 سنة؟»</li><li><b>النهاية بطلب واضح:</b> موعد، أو موافقة على نشر العرض، أو رقم صاحب القرار.</li></ol><p class="fbx"><b>مثال على ملاحظة كاملة:</b> «${esc(FBX.biz.sent)}»</p>${go}`;
+  if(!d)return`<p>هاي أول مرة، وبعد ماكو اتصالات من قبل. ثلاث أشياء تخلي المكالمة تنجح:</p><ol class="mnl"><li><b>البداية القصيرة:</b> الاسم، ومن وين نتصل، وليش، بجملتين بس.</li><li><b>السؤال قبل الشرح:</b> «${KB("أكو موظفين عدكم أطفال بين 8 و15 سنة؟","أكو عوائل بالمجمع عدهم أطفال بين 8 و15 سنة؟")}»</li><li><b>النهاية بطلب واضح:</b> موعد، أو موافقة على نشر العرض، أو رقم صاحب القرار.</li></ol><p class="fbx"><b>مثال على ملاحظة كاملة:</b> «${esc(FBX[KB("biz","comp")].sent)}»</p>${go}`;
   const n=o=>D.filter(c=>c.outcome===o).length,ans=D.filter(c=>c.outcome!=="noanswer"&&c.outcome!=="badnum"),F=D.map(noteFb).filter(Boolean),L=[];
   const last=new Map();D.slice().sort((a,b)=>String(a.at).localeCompare(String(b.at))).forEach(c=>last.set(c.s.id,c));
   const U=[...last.values()].filter(c=>live(c.s)&&(lastOf(c.s)||{}).at===c.at);
   const hot=U.filter(c=>["agreed","visit","sent","interested","followup"].includes(c.outcome)&&!c.s.next&&!(c.s.appts||[]).some(a=>!a.done&&a.date>=t));
-  if(due.length)L.push(["📞 البداية من هنا",`${due.slice(0,3).map(s=>nm(s)).join("، ")}${due.length>3?` و${due.length-3} غيرها`:""}: موعد متابعتهم ${due.length>1?"وصل":"اليوم أو فات"}. الاتصال بيهم قبل الشركات الجديدة.`]);
-  if(hot.length){const c=hot[0],[a,x]=saleTip(c,true);L.push(["🔥 أقرب فرصة بيع",`${nm(c.s)}: ${a}. ${fbDot(x)}${hot.length>1?`<br><small>وهم ما إلهم موعد جاي: ${hot.slice(1,4).map(y=>nm(y.s)).join("، ")}</small>`:""}`])}
+  if(due.length)L.push(["📞 البداية من هنا",`${due.slice(0,3).map(s=>nm(s)).join("، ")}${due.length>3?` و${due.length-3} غيرها`:""}: موعد متابعتهم ${due.length>1?"وصل":"اليوم أو فات"}. الاتصال بيهم قبل ${KB("الشركات","المجمعات")} الجديدة.`]);
+  if(hot.length){const c=hot[0],[a,x]=saleTip(c,KB(true,"comp"));L.push(["🔥 أقرب فرصة بيع",`${nm(c.s)}: ${a}. ${fbDot(x)}${hot.length>1?`<br><small>وهم ما إلهم موعد جاي: ${hot.slice(1,4).map(y=>nm(y.s)).join("، ")}</small>`:""}`])}
   const ref=U.filter(c=>c.outcome==="refused");
-  if(ref.length){const m=new Map();ref.forEach(c=>{const k=saleTip(c,true)[0];m.set(k,[...(m.get(k)||[]),c])});const[k,l]=[...m].sort((a,b)=>b[1].length-a[1].length)[0];
-    L.push(["💬 إذا انكال «لا» اليوم",`${k} (${l.slice(0,2).map(c=>nm(c.s)).join("، ")}). ${fbDot(saleTip(l[0],true)[1])}`])}
+  if(ref.length){const m=new Map();ref.forEach(c=>{const k=saleTip(c,KB(true,"comp"))[0];m.set(k,[...(m.get(k)||[]),c])});const[k,l]=[...m].sort((a,b)=>b[1].length-a[1].length)[0];
+    L.push(["💬 إذا انكال «لا» اليوم",`${k} (${l.slice(0,2).map(c=>nm(c.s)).join("، ")}). ${fbDot(saleTip(l[0],KB(true,"comp"))[1])}`])}
   const na=n("noanswer");if(na>=2&&na*2>=D.length){const am=D.filter(c=>c.outcome==="noanswer"&&/^.{10}.\d\d/.test(c.at)&&+c.at.slice(11,13)<12).length;
     L.push(["📵 هواي ما ردوا",`${na} من ${D.length}. ${am*2>=na?"أغلبها جانت قبل الظهر، فاليوم ينعاد الاتصال بيهم بعد الـ12":"أغلبها جانت بعد الظهر، فاليوم ينعاد الاتصال بيهم من الصبح"}.`])}
   const cnt={};F.forEach(f=>f.miss.forEach(k=>cnt[k]=(cnt[k]||0)+1));const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0],bad=top&&F.find(f=>f.miss.includes(top[0]));
@@ -905,9 +915,9 @@ function hideMorn(){if($("mnModal").hidden)return;$("mnModal").hidden=true;maybe
 function maybeMorn(){if(!emp||!loaded||!$("mnModal").hidden)return;const k=me+"|"+today();if(maybeMorn.k===k)return;maybeMorn.k=k;
   try{if(localStorage.getItem("mornSeen")===k)return;localStorage.setItem("mornSeen",k)}catch(e){}showMorn()}
 $("mnMX").onclick=hideMorn;$("mnModal").addEventListener("click",e=>{if(e.target.id==="mnModal"||e.target.id==="mnGo"||e.target.closest("[data-fbo]"))hideMorn()});
-function myFb(){const own=fbCard(callsOf(schools,k=>emp?k===me:!k.startsWith("n:")),"me",emp?"💡 فيد باك على اتصالات "+esc(byName(me)):"💡 فيد باك على اتصالات الإدارة",isB());if(emp)return own;
-  const B=callsOf(BIZ,k=>k.startsWith("n:")),ids=[...new Set([...staff,...B.map(c=>c.by)])];
-  return own+(ids.length?`<h3 class="fbh">فيد باك كل موظف (سجل الشركات)</h3>${ids.map(k=>fbCard(B.filter(c=>c.by===k),k,"👤 "+esc(byName(k)),true)).join("")}`:"")}
+function myFb(){const own=fbCard(callsOf(schools,k=>emp?k===me:!k.startsWith("n:")),"me",emp?"💡 فيد باك على اتصالات "+esc(byName(me)):"💡 فيد باك على اتصالات الإدارة",isC()?"comp":isB());if(emp)return own;
+  const B=[...callsOf(BIZ,k=>k.startsWith("n:")),...callsOf(CMP,k=>k.startsWith("n:"))],ids=[...new Set([...staff,...B.map(c=>c.by)])];
+  return own+(ids.length?`<h3 class="fbh">فيد باك كل موظف</h3>${ids.map(k=>{const g=grpOf(k)==="comp";return fbCard(B.filter(c=>c.by===k&&(c.s.grp==="comp")===g),k,"👤 "+esc(byName(k))+(g?" (المجمعات)":" (الشركات)"),g?"comp":true)}).join("")}`:"")}
 function renderTasks(){const t=today(),A=all(),now=new Date(),hm=pad(now.getHours())+":"+pad(now.getMinutes());
   const ap=appts().filter(a=>(emp||!String(a.by||"").startsWith("n:"))&&!a.done&&a.date<=t&&(!sheet||A.some(s=>s.id===a.sid))).sort((x,y)=>(x.date+x.time).localeCompare(y.date+y.time));
   const apIds=new Set(ap.map(a=>a.sid));
@@ -917,13 +927,13 @@ function renderTasks(){const t=today(),A=all(),now=new Date(),hm=pad(now.getHour
     return`<span class="apb${lt?" now":""}">⏰ ${s.next<t?"كان المفروض "+esc(fmtD(s.next)):"اليوم"}${s.nextTime?" الساعة "+esc(s.nextTime):""}</span>`+(s.status==="wa"&&waNext(s)?`<span class="apb wabadge">💬 الجاية: ${esc(waLbl(waNext(s)))}</span>`:"")+(c.notes?`<span title="${esc(c.notes)}">آخر ملاحظة: ${esc(c.notes.length>70?c.notes.slice(0,70)+"…":c.notes)}</span>`:"")};
   const doneToday=A.reduce((k,s)=>k+(s.calls||[]).filter(c=>!c.src&&!c.ch&&(!emp||c.by===me)&&c.at&&c.at.startsWith(t)).length,0),waToday=A.reduce((k,s)=>k+(s.calls||[]).filter(c=>c.ch==="wa"&&c.at&&c.at.startsWith(t)).length,0);
   const Q=myQueue(),n=ap.length+fu.length+(Q?Q.list.length:0);
-  $("vTasks").innerHTML=W`<h2 class="vh">مهام اليوم ${fmtD(t)}</h2>${goalCard()}${emp?'<p style="margin:0 0 10px"><button class="btn ghost" data-morn="1">☀️ نصيحة اليوم</button></p>':""}${myFb()}<p class="note" style="margin:0 0 12px">${emp?"شركات اليوم الجديدة، و":""}المدارس اللي اتصلتي بيها وحددتي وقت ترجعين تتواصلين وياها، والمواعيد اللي حجزتيها. سويتي ${doneToday} اتصال${waToday?" و"+waToday+" رسالة واتساب":""} اليوم. لمن تتصلين وتسجلين النتيجة تطلع المدرسة من هنا، وإذا حددتي متابعة جديدة ترجع تطلع بيومها.</p>`+
+  $("vTasks").innerHTML=W`<h2 class="vh">مهام اليوم ${fmtD(t)}</h2>${goalCard()}${emp?'<p style="margin:0 0 10px"><button class="btn ghost" data-morn="1">☀️ نصيحة اليوم</button></p>':""}${myFb()}<p class="note" style="margin:0 0 12px">${emp?KB("شركات","مجمعات")+" اليوم الجديدة، و":""}المدارس اللي اتصلتي بيها وحددتي وقت ترجعين تتواصلين وياها، والمواعيد اللي حجزتيها. سويتي ${doneToday} اتصال${waToday?" و"+waToday+" رسالة واتساب":""} اليوم. لمن تتصلين وتسجلين النتيجة تطلع المدرسة من هنا، وإذا حددتي متابعة جديدة ترجع تطلع بيومها.</p>`+
    (ap.length?`<section class="tsec"><h3>📅 مواعيد اليوم <span class="tag s-visit">${ap.length}</span></h3>${ap.map(apRow).join("")}</section>`:"")+
    (tod.length?`<section class="tsec"><h3>📞 ارجعي اتصلي بيهم اليوم <span class="tag s-callback">${tod.length}</span></h3><div class="list">${tod.map(s=>card(s,ex(s))).join("")}</div></section>`:"")+
    (late.length?`<section class="tsec"><h3>⚠️ متابعات فاتت وما انسوت <span class="tag s-refused">${late.length}</span></h3><div class="list">${late.map(s=>card(s,ex(s))).join("")}</div></section>`:"")+
-   (Q&&Q.list.length?`<section class="tsec"><h3>🏢 شركات اليوم <span class="tag s-details">${Q.list.length}</span></h3><p class="note" style="margin:0 0 8px">هاي الشركات بحسابك بس، ما تطلع عند باقي الموظفين. من تسجلين نتيجة الاتصال تروح الشركة من هنا، وباجر تطلع شركات جديدة.</p><div class="list">${Q.list.map(s=>card(s)).join("")}</div></section>`:"")+
-   (Q&&Q.list.length<Q.left?`<p class="note">ماكو شركات جديدة كافية بهذا الحساب. الإدارة لازم تضيف شركات.</p>`:"")+
-   (emp&&!Q?`<p class="note">الإدارة بعد ما حددت عدد شركات اليوم لهذا الحساب.</p>`:"")+
+   (Q&&Q.list.length?`<section class="tsec"><h3>🏢 ${KB("شركات","مجمعات")} اليوم <span class="tag s-details">${Q.list.length}</span></h3><p class="note" style="margin:0 0 8px">${KB("هاي الشركات بحسابك بس، ما تطلع عند باقي الموظفين. من تسجلين نتيجة الاتصال تروح الشركة من هنا، وباجر تطلع شركات جديدة.","هاي المجمعات بحسابك بس. من تنسجل نتيجة الاتصال يروح المجمع من هنا، وباجر تطلع مجمعات جديدة.")}</p><div class="list">${Q.list.map(s=>card(s)).join("")}</div></section>`:"")+
+   (Q&&Q.list.length<Q.left?`<p class="note">${KB("ماكو شركات جديدة كافية بهذا الحساب. الإدارة لازم تضيف شركات.","خلصت المجمعات الجديدة اللي بيها رقم. زر «+ مجمع جديد» يضيف غيرها.")}</p>`:"")+
+   (emp&&!Q?`<p class="note">الإدارة بعد ما حددت عدد ${KB("شركات","مجمعات")} اليوم لهذا الحساب.</p>`:"")+
    (n||emp?"":W`<div class="empty">ماكو متابعات لليوم ✓<br>حتى تطلع مدرسة هنا: افتحيها، سجّلي الاتصال، واختاري «موعد المتابعة الجاية».<br><button class="btn y" style="margin-top:10px" data-go="list">روحي لتبويب المدارس حتى تتصلين بمدارس جديدة</button></div>`);
   $("vTasks").querySelectorAll("details.fbk").forEach(d=>d.ontoggle=()=>{fbO[d.dataset.fb]=d.open});
   $("vTasks").querySelectorAll("[data-morn]").forEach(b=>b.onclick=showMorn);
@@ -986,7 +996,7 @@ $("syncBtn").onclick=()=>syncForm(true);
 $("tabs").onclick=e=>{const b=e.target.closest("[data-v]");if(b)setView(b.dataset.v)};
 function openPane(id,isNew){openId=isNew?null:id;$("ov").classList.add("show");$("pane").classList.add("show");renderPane(isNew);$("pane").scrollTop=0;$("closeP").focus()}
 function closePane(){openId=null;$("ov").classList.remove("show");$("pane").classList.remove("show")}
-document.addEventListener("click",e=>{const fb=e.target.closest("[data-fbo]");if(fb){const v=fb.dataset.fbo,b=v[0]==="b";if(b!==isB())switchSheet(b?"biz":"");openPane(v.slice(2));return}const sh=e.target.closest("[data-sheet]");if(sh){const v=sh.dataset.sheet;if(isB()||v==="biz"){if(v!==sheet)switchSheet(v);return}sheet=v;try{localStorage.setItem("sheet",sheet)}catch(x){}shown=100;$("fGov").value="";render();return}
+document.addEventListener("click",e=>{const fb=e.target.closest("[data-fbo]");if(fb){const v=fb.dataset.fbo,g={b:"biz",c:"comp",s:""}[v[0]];if(g!==sheet)switchSheet(g);openPane(v.slice(2));return}const sh=e.target.closest("[data-sheet]");if(sh){const v=sh.dataset.sheet;if(v!==sheet)switchSheet(v);return}
   if(e.target.closest("[data-sync]")){syncForm(true);return}
   if(e.target.closest("[data-showap]")){showApModal();return}
   const ae=e.target.closest("[data-apedit]");if(ae){$("apModal").hidden=true;const[sid,aid]=ae.dataset.apedit.split("|");editAp(sid,aid);return}
@@ -1015,7 +1025,8 @@ async function xlsxRows(buf){const get=await unzip(buf),P=x=>new DOMParser().par
   return rows}
 const UPF=[["name","اسم المدرسة",/اسم المدرس|المدرسة|school|name/i,1],["phone","رقم الهاتف",/هاتف|رقم|موبايل|تلفون|phone|mobile|whats/i],["gov","المحافظة",/محافظ|gov|city|مدينة/i],["area","المنطقة / العنوان",/منطق|عنوان|مكان|area|address|location|مديرية/i],["contact","المسؤول",/مسؤول|المدير|مدير|contact|manager|principal/i],["kind","النوع (حكومية/أهلية)",/نوع|type|حكومي|اهلي/i],["lab","مختبر",/مختبر|lab/i],["stage","المرحلة",/مرحل|stage|level/i],["note","ملاحظات",/ملاحظ|note|not\b/i]];
 const UPB=[["name","اسم الشركة",/business name|company|شرك|مؤسس|جهة|name|اسم/i,1],["phone","رقم الهاتف",UPF[1][2]],["gov","المحافظة",UPF[2][2]],["area","المنطقة / العنوان",UPF[3][2]],["contact","الشخص المسؤول",/مسؤول|مدير|person|contact|manager/i],["role","صفته",/صفة|منصب|role|title/i],["sector","القطاع",/قطاع|sector|industry/i],["email","الإيميل",/ايميل|إيميل|بريد|mail/i],["desc","الوصف",/وصف|نشاط|مجال|desc/i],["note","ملاحظات",UPF[8][2]]];
-const upf=()=>isB()?UPB:UPF;
+const UPC=[["name","اسم المجمع",/مجمع|compound|name|اسم/i,1],["phone","رقم الهاتف",/تواصل|هاتف|موبايل|تلفون|phone|mobile/i],["phone2","رقم ثاني",/ثاني|second/i],["short","الرقم المختصر",/مختصر|short/i],["gov","المحافظة",UPF[2][2]],["area","الموقع / العنوان",/موقع|منطق|عنوان|مكان|area|address|location/i],["contact","الشخص المسؤول",/مسؤول|مدير|contact|manager/i],["fb","صفحة الفيسبوك",/فيس|facebook/i],["note","ملاحظات",UPF[8][2]]];
+const upf=()=>isC()?UPC:isB()?UPB:UPF;
 let UP=null;
 function openUp(){UP={rows:null,name:"",map:{}};$("upModal").hidden=false;$("upMT").textContent=W("⬆️ رفع شيت مدارس جديد");upStep1()}
 function upStep1(msg){$("upMB").innerHTML=W`<p class="note" style="margin:0 0 10px">ارفعي ملف Excel (.xlsx) أو CSV، أو الصقي رابط Google Sheet من الدرايف. المدارس الموجودة أصلاً ما تتكرر: نطابق بالرقم، وإذا ماكو رقم بالاسم والمحافظة. ما نعدل أي بيانات موجودة، بس نضيف الناقص.</p>
@@ -1044,10 +1055,10 @@ function upPlan(){const rows=UP.rows,head=rows[0].map(h=>String(h||"").trim()),M
   const byP=new Map(),byN=new Map();raw().forEach(s=>{phones(s).forEach(p=>{const k=pkey(p);if(k)byP.set(k,s)});byN.set(nkey(s.name)+"|"+gov(s),s)});
   const seen=new Map(),plan={add:[],match:[],dupInFile:0,noName:0,noPhone:0};
   rows.slice(1).forEach(r=>{const name=v(r,"name");if(!name){plan.noName++;return}
-    const phs=v(r,"phone").split(/[\/,،\n]| و |-(?=\s*0?7)/).map(pkey).filter(Boolean),gv=normGov(BGOV[v(r,"gov")]||v(r,"gov"))||gov({area:v(r,"area")}),nk=nkey(name)+"|"+gv;
+    const phs=[v(r,"phone"),v(r,"phone2")].filter(Boolean).join(" / ").split(/[\/,،\n]| و |-(?=\s*0?7)/).map(pkey).filter(Boolean),gv=normGov(BGOV[v(r,"gov")]||v(r,"gov"))||gov({area:v(r,"area")}),nk=nkey(name)+"|"+gv;
     const fk=phs[0]||"n:"+nk;if(seen.has(fk)){plan.dupInFile++;return}seen.set(fk,1);
     const nm=byN.get(nk),ex=phs.map(p=>byP.get(p)).find(Boolean)||(nm&&(!phs.length||!phones(nm).length)?nm:null);
-    const rec={name,phone:phs.join(" / ")||v(r,"phone"),gov:gv,area:v(r,"area"),contact:v(r,"contact"),kind:normKind(v(r,"kind"))||normKind(name),lab:/نعم|yes|موجود|^1$/i.test(v(r,"lab"))?"نعم":/^لا|no|غير/i.test(v(r,"lab"))?"لا":"",stage:v(r,"stage"),note:v(r,"note"),...(isB()?{sector:v(r,"sector"),desc:v(r,"desc"),email:v(r,"email"),role:v(r,"role")}:{})};
+    const rec={name,phone:[phs.join(" / ")||v(r,"phone"),v(r,"short")].filter(Boolean).join(" / "),gov:gv,area:v(r,"area"),contact:v(r,"contact"),kind:normKind(v(r,"kind"))||normKind(name),lab:/نعم|yes|موجود|^1$/i.test(v(r,"lab"))?"نعم":/^لا|no|غير/i.test(v(r,"lab"))?"لا":"",stage:v(r,"stage"),note:v(r,"note"),...(isC()?{grp:"comp",fb:v(r,"fb")}:isB()?{sector:v(r,"sector"),desc:v(r,"desc"),email:v(r,"email"),role:v(r,"role")}:{})};
     if(!phs.length)plan.noPhone++;
     if(ex)plan.match.push({s:ex,rec});else plan.add.push(rec)});
   return plan}
@@ -1071,10 +1082,10 @@ function upStep2(){const head=UP.rows[0].map(h=>String(h||"").trim());
 async function upSave(plan){if(!db){toast("التخزين غير متوفر حالياً");return}const B=$("upSave");B.disabled=true;$("upBack").disabled=true;const C0=curCol(),BB=isB(),nm=UP.name,t=stamp();let done=0;const total=plan.add.length+plan.match.length;
   const tick=()=>{done++;$("upP").textContent=`جارٍ الحفظ ${done} من ${total}…`};
   const jobs=[];
-  plan.add.forEach(r=>{const ref=C0.doc();const doc={name:r.name,phone:r.phone,gov:r.gov,area:r.area||r.gov,contact:r.contact,...(BB?{sector:r.sector,desc:r.desc,email:r.email,role:r.role}:{kind:r.kind,lab:r.lab,stage:r.stage}),note:r.note,source:"شيت: "+nm,upSheets:[nm],status:"new",calls:[],last:"",next:"",created:t};
+  plan.add.forEach(r=>{const ref=C0.doc();const doc={name:r.name,phone:r.phone,gov:r.gov,area:r.area||r.gov,contact:r.contact,...(r.grp?{grp:r.grp,fb:r.fb,role:""}:BB?{sector:r.sector,desc:r.desc,email:r.email,role:r.role}:{kind:r.kind,lab:r.lab,stage:r.stage}),note:r.note,source:"شيت: "+nm,upSheets:[nm],status:"new",calls:[],last:"",next:"",created:t};
     schools.set(ref.id,{id:ref.id,_b:BB?1:undefined,...doc});jobs.push(()=>write(ref.id,()=>ref.set(doc)).then(tick))});
   plan.match.forEach(({s,rec})=>{const cur=schools.get(s.id);if(!cur)return;const upd={upSheets:[...new Set([...(cur.upSheets||[]),nm])]};
-    ["contact","area","stage","kind","lab","gov","sector","desc","email","role"].forEach(k=>{if(!cur[k]&&rec[k])upd[k]=rec[k]});
+    ["contact","area","stage","kind","lab","gov","sector","desc","email","role","fb"].forEach(k=>{if(!cur[k]&&rec[k])upd[k]=rec[k]});
     const np=String(rec.phone).split(" / ").filter(p=>pkey(p)&&!phones(cur).map(pkey).includes(pkey(p)));if(np.length&&cur.phone)upd.phone=cur.phone+" / "+np.join(" / ");else if(np.length)upd.phone=np.join(" / ");
     if(rec.note&&!(cur.note||"").includes(rec.note))upd.note=(cur.note?cur.note+" | ":"")+nm+": "+rec.note;
     schools.set(s.id,{...cur,...upd});jobs.push(()=>write(s.id,()=>C0.doc(s.id).update(upd)).then(tick))});
@@ -1133,7 +1144,7 @@ let gsState=null;
 function gsLabel(){const B=$("gsBtn");B.textContent="📗 شيت الدرايف";if(gsState&&gsState.fileId)B.title="آخر تحديث "+gsState.at+" · اضغطي حتى تفتحين الشيت أو تحدثيه"}
 function gsOpen(){const u=gsState&&gsState.fileId?"https://docs.google.com/spreadsheets/d/"+gsState.fileId+"/edit":"";
   $("upModal").hidden=false;$("upMT").textContent="📗 شيت الدرايف";
-  if(isB()){$("upMB").innerHTML=`<p class="note" style="margin:0 0 10px">كل اتصال أو موعد أو تعديل تسوّيه على الشركات ينحفظ مباشرة بشيت الدرايف، بتاب «اتصالات الجهات». معلومات الشركات الأصلية بتاب «businesses data base». حتى تطلعين جدول مرتب بكل النتائج استعملي «تصدير CSV» من تبويب الشركات.</p>${u?`<a class="btn y" href="${esc(u)}" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none">افتحي الشيت</a>`:""}`;return}
+  if(isB()){$("upMB").innerHTML=`<p class="note" style="margin:0 0 10px">كل اتصال أو موعد أو تعديل تسوّيه على ${KB("الشركات","المجمعات")} ينحفظ مباشرة بشيت الدرايف، بتاب «اتصالات الجهات». حتى تطلعين جدول مرتب بكل النتائج استعملي «تصدير CSV» من تبويب ${KB("الشركات","المجمعات")}.</p>${u?`<a class="btn y" href="${esc(u)}" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none">افتحي الشيت</a>`:""}`;return}
   $("upMB").innerHTML=`<p class="note" style="margin:0 0 10px">كل بيانات البرنامج بشيت واحد بالدرايف. تاب «المدارس» هو الأساس: أي حفظ هنا يوصله مباشرة، وإذا عدلتي بيه يطلع هنا. تابات «رشّح مدرستك» وسجل الاتصالات والمواعيد والملخص والبلاك لست للقراءة بس، وتتحدث بعد دقيقة من أي تغيير ما دام البرنامج مفتوح، أو من «حدّثي هسه».</p>
    ${u?`<p>آخر تحديث: <b>${esc(gsState.at)}</b></p><a class="btn y" href="${esc(u)}" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none;margin-bottom:8px">افتحي الشيت</a> `:"<p>ما انسوى الشيت بعد.</p>"}
    <a class="btn ghost" href="https://drive.google.com/drive/folders/${esc(gsState&&gsState.folder||"")}" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none">فولدر المدارس</a>
@@ -1195,9 +1206,9 @@ $("fStatus").addEventListener("change",e=>setFilt(e.target.value));
 $("moreBtn").onclick=()=>{shown+=100;renderList()};
 function csv(){const h=[W("المدرسة"),"الشيت","المحافظة","النوع","مختبر","المنطقة","المرحلة","الهاتف","المسؤول","الصفة","مرشحة من طالب","الطالب","الحالة","آخر اتصال","المتابعة","عدد الاتصالات","آخر ملاحظة","ملاحظة عامة","مواعيد مفتوحة","ملاحظة الفورم"];
   const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
-  if(isB())return"﻿"+[["الشركة","المحافظة","القطاع","المنطقة","الوصف","البرنامج","الهاتف","الإيميل","المسؤول","الصفة","الحالة","آخر اتصال","المتابعة","عدد الاتصالات","آخر ملاحظة","ملاحظة عامة","مواعيد مفتوحة"],...all().map(s=>[s.name,gov(s),s.sector,s.area,s.desc,s.prog,s.phone,s.email,s.contact,s.role,STL[s.status||"new"],s.last,s.next,(s.calls||[]).length,((s.calls||[]).slice(-1)[0]||{}).notes,s.note,(s.appts||[]).filter(a=>!a.done).map(a=>a.date+" "+(a.time||"")+" "+(APL[a.type]||"")).join(" | ")])].map(r=>r.map(q).join(",")).join("\r\n");
+  if(isB())return"﻿"+[[KB("الشركة","المجمع"),"المحافظة","القطاع","المنطقة","الوصف","البرنامج","الهاتف","الإيميل","المسؤول","الصفة","الحالة","آخر اتصال","المتابعة","عدد الاتصالات","آخر ملاحظة","ملاحظة عامة","مواعيد مفتوحة"],...all().map(s=>[s.name,gov(s),s.sector,s.area,s.desc,s.prog,s.phone,s.email,s.contact,s.role,STL[s.status||"new"],s.last,s.next,(s.calls||[]).length,((s.calls||[]).slice(-1)[0]||{}).notes,s.note,(s.appts||[]).filter(a=>!a.done).map(a=>a.date+" "+(a.time||"")+" "+(APL[a.type]||"")).join(" | ")])].map(r=>r.map(q).join(",")).join("\r\n");
   return"﻿"+[h,...all().map(s=>{const c=(s.calls||[]).slice(-1)[0]||{};return[s.name,srcOf(s).map(srcLabel).join(" + "),gov(s),kindOf(s)==="?"?"":kindOf(s),s.lab||"",s.area,s.stage,s.phone,s.contact,RL[s.role]||"",s.nominated?"نعم":"",s.nomBy,STL[s.status||"new"],s.last,s.next,(s.calls||[]).length,c.notes,s.note,(s.appts||[]).filter(a=>!a.done).map(a=>a.date+" "+(a.time||"")+" "+(APL[a.type]||"")).join(" | "),s.formNote||""]})].map(r=>r.map(q).join(",")).join("\r\n")}
-$("exportBtn").onclick=async()=>{const data=csv();try{const dl=await claude.use("downloads");if(dl){await dl.save({filename:(isB()?"business":"school")+"-calls-"+today()+".csv",data});return}}catch(e){console.warn(e)}
+$("exportBtn").onclick=async()=>{const data=csv();try{const dl=await claude.use("downloads");if(dl){await dl.save({filename:(isC()?"compounds":isB()?"business":"school")+"-calls-"+today()+".csv",data});return}}catch(e){console.warn(e)}
   try{await navigator.clipboard.writeText(data);toast("انسخ الجدول، الصقيه بالشيت")}catch(e){toast("ما كدرت أصدّر الملف")}};
 let impChecked=false;
 async function checkImport(){if(impChecked||!db)return;impChecked=true;try{const m=await db.doc("meta/import").get();if(!m.exists)$("imp").hidden=false}catch(e){console.warn(e)}}
@@ -1226,7 +1237,7 @@ const timer=setTimeout(()=>{if(!loaded)$("count").textContent="البيانات 
   applySheet();
   try{db=window.claude?await claude.use("db"):null}catch(e){db=null}
   if(!db){clearTimeout(timer);$("count").textContent="";banner("التخزين غير متوفر بهذا العرض. حدّثي الصفحة وادخلي بالرمز.");loaded=true;render();return}
-  try{const u=await claude.use("user");me=await u.id();emp=!(await u.isOwner());if(emp){sheet="biz";applySheet();["gsBtn","dupBtn","upBtn"].forEach(i=>$(i).hidden=true)}else{staff=await u.staff();if(isB()){sheet="";applySheet()}}}catch(e){console.warn(e)}
+  try{const u=await claude.use("user");me=await u.id();emp=!(await u.isOwner());if(emp){await loadGoals();sheet=grpOf(me);applySheet();["gsBtn","dupBtn","upBtn"].forEach(i=>$(i).hidden=true)}else{staff=await u.staff();if(isB()){sheet="";applySheet()}}}catch(e){console.warn(e)}
   db.collection("schools").limit(1000).onSnapshot(snap=>{
     const m=new Map();snap.docs.forEach(d=>{const v=d.data();if(v)m.set(d.id,{id:d.id,...v,status:NORM(v.status),calls:(v.calls||[]).map(c=>c&&c.outcome&&NORM(c.outcome)!==c.outcome?{...c,outcome:NORM(c.outcome)}:c)})});
     SCH=m;if(!isB())schools=SCH;if(!snap.metadata.fromCache){if(loaded)gsSoon();else gsSeen=true;loaded=true;clearTimeout(timer);banner("");checkImport();if(!loadWaTpl.done){loadWaTpl.done=1;loadWaTpl();loadGoals();initUser();bizInit();setTimeout(gsAuto,1500)}if(!syncForm.started){syncForm.started=true;setTimeout(()=>syncForm(false),300)}}else if(m.size)loaded=true;
