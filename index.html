@@ -923,9 +923,9 @@ let pfWho=null,pfP="month";
 const pfKind=k=>k?(grpOf(k)==="comp"?"comp":"biz"):"sch",PFL={sch:"المدارس",biz:"الشركات",comp:"المجمعات"};
 const pfCalls=k=>(emp?callsOf(schools,x=>x===me):k?callsOf(pfKind(k)==="comp"?CMP:BIZ,x=>x===k):callsOf(SCH,x=>!x.startsWith("n:"))).sort((x,y)=>String(y.at).localeCompare(String(x.at)));
 function renderPerf(){const t=today(),from=pfP==="week"?weekStart():pfP==="month"?t.slice(0,8)+"01":"0000",inP=L=>L.filter(c=>c.at&&String(c.at).slice(0,10)>=from);
-  const ids=emp?[me]:[...new Set([...staff,...[...callsOf(BIZ,k=>k.startsWith("n:")),...callsOf(CMP,k=>k.startsWith("n:"))].map(c=>c.by)]),""];
+  const ids=emp?[me]:[...new Set(["",...staff,...[...callsOf(BIZ,k=>k.startsWith("n:")),...callsOf(CMP,k=>k.startsWith("n:"))].map(c=>c.by)])];
   const R=ids.map(k=>{const L=pfCalls(k),C=inP(L);return{k,L,C,T:diagTop(C,pfKind(k)==="sch"),td:L.filter(c=>String(c.at).startsWith(t)).length,op:idleOf(L).filter(c=>HOT.includes(c.outcome)).length}});
-  const r=R.find(x=>x.k===pfWho)||R.reduce((a,b)=>b.k&&b.C.length>a.C.length?b:a,R[0]),kd=pfKind(r.k),sc=kd==="sch",b=sc?false:kd==="comp"?"comp":true,LB=sc?STS:STB,nm=k=>k?byName(k):"الإدارة";
+  const r=R.find(x=>x.k===pfWho)||R[0],kd=pfKind(r.k),sc=kd==="sch",b=sc?false:kd==="comp"?"comp":true,LB=sc?STS:STB,nm=k=>k?byName(k):"الإدارة";
   const PP=[["week","هذا الأسبوع"],["month","هذا الشهر"],["all","من البداية"]],pp=`<div class="pills">${PP.map(([k,l])=>`<button class="pill${k===pfP?" on":""}" data-pp="${k}">${l}</button>`).join("")}</div>`;
   const pre={sch:"s",biz:"b",comp:"c"}[kd];
   $("vPerf").innerHTML=`<div class="dhead" style="margin-bottom:12px"><h2 class="vh" style="margin:0">${emp?"📝 ملاحظاتي":"💬 Feedback"}</h2>${pp}</div>`+
